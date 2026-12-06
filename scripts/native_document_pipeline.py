@@ -1,0 +1,98 @@
+"""The native whole-document path shared by web uploads and the experiment CLI."""
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import time
+import uuid
+
+from kg_bundle import write_json
+from stable_qwen import atomic_json
+
+
+def analyze(run, stage, resume=False):
+    from proposition_pipeline import build
+    from kg_native_demo_build import build as build_D
+    run = Path(run)
+    analysis = run / "analysis"
+    if resume and (analysis / "propositions/manifest.json").is_file():
+        from proposition_pipeline import read_result
+        stage("fresh_pdf_structure",lambda:read_result(analysis/"bundle",analysis/"propositions"))
+    else:
+        stage("fresh_pdf_structure", lambda: build(analysis / "bundle", analysis / "propositions", "topdown", full_paper=True))
+    rows = json.loads((analysis / "propositions/propositions.json").read_text(encoding="utf-8"))
+    counts = Counter(p["source"] for p in rows)
+    write_json(analysis / "full_scope.json", dict(paragraphs=dict(counts),
+        policy="all recognized paper abstract/body paragraphs; textbook D deferred to shared retrieval"))
+    event_pointer=analysis/"events_current.json"
+    if not (resume and event_pointer.is_file()):
+        relative="events" if not (analysis/"events").exists() else "event_revisions/"+uuid.uuid4().hex
+        output=analysis/relative
+        seed=None
+        if resume:
+            candidates=[analysis/"events/qwen_requests/none",*sorted((analysis/"event_revisions").glob('*/qwen_requests/none'),key=lambda p:p.stat().st_mtime)]
+            seeds=[p for p in candidates if p.is_dir()]
+            if seeds:seed=max(seeds,key=lambda p:(sum(json.loads(f.read_text(encoding='utf-8')).get('status')=='valid' for f in p.glob('*.response.json')),p.stat().st_mtime))
+        stage("fresh_paper_D", lambda: build_D(analysis / "bundle", analysis / "propositions", output,
+            analysis / "event_progress.json", counts["paper"], 0, "none", context_mode="off", full_document=True,seed_cache=seed,timeout=600))
+        write_json(event_pointer, dict(directory=relative))
+    write_json(analysis / "event_status.json", dict(status="complete", provider="qwen", preview_ready=True))
+    if (run / "inputs/textbook.pdf").is_file() and not (resume and (analysis/"document_background/summary.json").is_file()):
+        from shared_textbook_background import execute
+        try:
+            stage("shared_textbook_and_E", lambda: execute(run))
+            (analysis / "document_background/unavailable.json").unlink(missing_ok=True)
+        except Exception as exc:
+            # A missing/unsupported index or failed retrieval cannot erase the paper
+            # graph or be reported as missing textbook knowledge.
+            atomic_json(analysis / "document_background/unavailable.json", dict(status="failed",
+                error_type=type(exc).__name__, policy="background_unassessed_not_absent"))
+    from document_flow import execute as build_flow
+    stage("document_flow", lambda: build_flow(run))
+    from run_reading_questions import execute as prepare_questions
+    try:
+        stage("local_question_preparation", lambda: prepare_questions(run, prepare_only=True))
+    except Exception as exc:
+        write_json(analysis / "reading_questions_status.json", dict(status="failed", error_type=type(exc).__name__))
+
+
+def pipeline(args):
+    """Only uploads select this branch; it has no PURE environment requirement."""
+    from run_document_background import initialize
+    analysis = Path(args.output_dir).resolve()
+    run = analysis.parent
+    resume=getattr(args,"resume",False)
+    if analysis.exists() and any(analysis.iterdir()) and not resume:
+        raise ValueError("Use an empty run directory")
+    if Path(args.paper).resolve() != (run / "inputs/paper.pdf").resolve():
+        raise ValueError("Native uploads require the run's source PDF")
+    if resume:
+        from kg_bundle import digest,validate_bundle
+        validate_bundle(analysis/"bundle")
+        metadata=json.loads((analysis/"bundle/run_manifest.json").read_text(encoding="utf-8"))["metadata"]
+        if metadata.get("paper_sha256")!=digest(args.paper) or (args.textbook and metadata.get("textbook_sha256")!=digest(args.textbook)):
+            raise ValueError("Resume inputs differ from the original run")
+        status=analysis/"pipeline_status.json"
+        if status.is_file():atomic_json(analysis/"prior_attempts"/(str(time.time_ns())+".json"),json.loads(status.read_text(encoding="utf-8")))
+    else:initialize(analysis, args.paper, args.textbook)
+    start = time.perf_counter()
+    stages = []
+    current = "preparing"
+    def stage(name, action):
+        nonlocal current
+        current = name
+        write_json(analysis / "pipeline_status.json", dict(status="running", stage=name, stages=stages,
+            elapsed_seconds=round(time.perf_counter() - start, 3), execution_mode="native_whole_document",external_worker_pid=os.getpid()))
+        tick = time.perf_counter()
+        value = action()
+        stages.append(dict(stage=name, seconds=round(time.perf_counter() - tick, 3)))
+        return value
+    try:
+        if resume:analyze(run,stage,resume=True)
+        else:analyze(run, stage)
+        write_json(analysis / "pipeline_status.json", dict(status="complete", stage="complete", stages=stages,
+            elapsed_seconds=round(time.perf_counter() - start, 3), execution_mode="native_whole_document"))
+    except Exception as exc:
+        write_json(analysis / "pipeline_status.json", dict(status="failed", stage=current, stages=stages,
+            error_type=type(exc).__name__, elapsed_seconds=round(time.perf_counter() - start, 3), execution_mode="native_whole_document"))
+        raise

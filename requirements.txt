@@ -1,0 +1,4 @@
+-r requirements-demo.txt
+-r requirements-propositions.txt
+-r requirements-department.txt
+requests>=2.32,<3

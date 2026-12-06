@@ -1,0 +1,50 @@
+# Architecture
+
+## Supported path
+
+공개 데모의 기본 경로는 `topdown` 문단 분석과 Qwen 기반 지식 추출입니다. `semantic-provider off`로 이전 NLI 경로를 분리합니다. PURE·SRL 등 이전 연구 경로의 호환 부품 일부는 남아 있지만, 모델 환경·원문 코퍼스·과거 실행 결과를 배포하지 않으며 기본 실행 조건에 포함하지 않습니다.
+
+| 계층 | 주요 파일 | 역할 |
+| --- | --- | --- |
+| API | `scripts/demo_api.py` | 업로드, 작업 상태, 저장 결과와 PDF 제공 |
+| 전체 문서 실행 | `scripts/native_document_pipeline.py` | 웹·사례 CLI에서 문서 구조, D, 공유 배경, 흐름 실행 |
+| PDF 구조 | `scripts/paper_structure.py`, `scripts/proposition_pipeline.py` | 제목·초록·본문과 출처 위치 구성 |
+| 지식 추출 | `scripts/kg_native_demo_build.py`, `scripts/run_kg_native_pilot.py` | 문단의 사건·역할·유형·조건과 근거 검사 |
+| 교과서 배경 | `scripts/shared_textbook_background.py`, `scripts/run_textbook_requirement_retrieval.py` | 배경 요구 공유, 후보 검색, 중복 D 감소, 설명 범위 E 검토 |
+| 전체 흐름 | `scripts/document_flow.py` | 문단 내용 정리, 연속 내용 묶음, 문단 관계와 별도 배경 검토 |
+| 읽기 모델 | `scripts/paper_readiness.py` | 출처와 저장 revision에 맞는 보수적 화면 데이터 생성 |
+| 프런트엔드 | `web/demo/paper-readiness.js`, `web/demo/paper-readiness.css` | 전체 지도, 펼치기, 근거 구절과 원문 연결 |
+
+## Data contract
+
+추출의 기본 단위는 인식된 초록·본문 문단입니다. 한 문단에서 여러 지식 조각을 추출하며, 역할·조건과 원문 구간을 연결합니다. 지식 조각은 문장 요약이나 개념 키워드와 동일하지 않습니다.
+
+색은 검토된 교과서 설명에 근거합니다. 용어 정의만 연결됐을 때는 이를 명시합니다. 부분 채움은 설명 비율이 아니며, 새 연구 결과는 자동으로 읽기 전 지식 부족이 되지 않습니다. 노드 간 거리는 난이도나 선행학습 거리를 나타내지 않습니다.
+
+| 상태 | 해석 |
+| --- | --- |
+| 설명 확인·일부 설명 | 범위와 출처가 확인된 설명 기여가 있음 |
+| 검토 후보로 설명 미확인 | 이번에 검토한 후보에서 설명을 확인하지 못함 |
+| 미검토 | 충분한 검토가 아직 없음 |
+| 분석 실패 | 추출·생성·검증에 실패하여 판단을 보류함 |
+
+## API and inference boundary
+
+현재 코드에서 `GET /api/runs/{run_id}/paper-readiness`는 저장된 분석을 투영합니다. 새 모델 분석은 명시적인 `POST /api/runs/{run_id}/paper-readiness` 동작으로 시작합니다. 화면 선택·펼치기·색 표시 전환만으로 새 추론을 시작하지 않습니다. 업로드는 별도의 분석 작업을 생성합니다.
+
+문단 관계와 그 관계에 대한 교과서 설명은 별도로 검토합니다. 양쪽 내용의 용어가 각각 설명되더라도 연결 자체를 파란색으로 승격하지 않습니다. 인용은 PDF의 표기 차이를 원문으로 대응시키되, 다른 단어·수치·부정 표현을 근거로 받아들이지 않습니다.
+
+## Repository layout
+
+```text
+GraphANCHOR/
+  scripts/              # 데모 및 분석 경로와 필요한 호환 부품
+  web/demo/             # 정적 UI와 라이선스가 포함된 브라우저 라이브러리
+  configs/              # 출처 구조·사례·기계적 정규화 설정
+  tests/                # 원문·API 키 없이 실행되는 공개 제품 테스트
+  examples/             # 출처 링크와 비식별 집계 예시
+  docs/                 # 현재 개발 문서
+  .github/              # 자동 검사와 기여 템플릿
+  outputs/              # 로컬 실행 시 생성, Git 제외
+  data/                 # 로컬 자료, Git 제외
+```

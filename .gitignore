@@ -1,0 +1,42 @@
+# Credentials and machine-local configuration
+.env
+.env.*
+*.key
+*.pem
+.aws/
+.codex/
+.agents/
+
+# Runtime inputs, model output and local research material
+outputs/
+data/
+external_models/
+private_archive/
+*.pdf
+*.docx
+*.pptx
+*.hwp
+*.zip
+*.7z
+*.tar
+*.gz
+*.npz
+*.pkl
+*.log
+*.sqlite3
+*.sqlite3-*
+*.db
+*.tmp
+
+# Development environments and tooling
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+.DS_Store
+.idea/
+.vscode/
+playwright-report/
+test-results/

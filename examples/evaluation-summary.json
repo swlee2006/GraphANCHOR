@@ -1,0 +1,136 @@
+{
+  "description": "Aggregate audit of three real locally executed cases. Not student readiness scores or a controlled model benchmark.",
+  "evaluation": "assistant source comparison and automated browser navigation; no student participants",
+  "model_conditions": "Preserved Qwen3.8 extraction and later Qwen4 inference; retries and cache reuse occurred.",
+  "cases": [
+    {
+      "case": "psychology_testing",
+      "paper_title": "Roediger & Karpicke (2006), Test-Enhanced Learning",
+      "recognized_paragraphs": 32,
+      "summarized_paragraphs": 32,
+      "paper_D_states": {
+        "analyzed": 32
+      },
+      "knowledge_units": 169,
+      "background_states": {
+        "pending": 52,
+        "partial": 18,
+        "unconfirmed": 99
+      },
+      "content_groups": 9,
+      "paragraph_relations": 41,
+      "accepted_explanation_functions": {
+        "defines_term": 15,
+        "elaborates": 4
+      },
+      "unique_textbook_units": 5,
+      "source_review_curation": {
+        "background": {
+          "reviewer": "assistant source comparison; not independent human validation",
+          "reviewed_positive_rows": 26,
+          "excluded_support_rows": 7,
+          "narrowed_support_rows": 4,
+          "generated_text_corrections": 0,
+          "interpretation": "Source-bound assistant review; original model responses preserved. This is not independent human validation."
+        },
+        "flow": {
+          "reviewer": "assistant source review of generated display labels; original model outputs retained",
+          "reviewed_positive_rows": 0,
+          "excluded_support_rows": 0,
+          "narrowed_support_rows": 0,
+          "generated_text_corrections": 5,
+          "interpretation": "Source-bound assistant review; original model responses preserved. This is not independent human validation."
+        }
+      },
+      "flow_status": "complete"
+    },
+    {
+      "case": "biology_cas9",
+      "paper_title": "Jinek et al. (2012), A Programmable Dual-RNA–Guided DNA Endonuclease in Adaptive Bacterial Immunity",
+      "recognized_paragraphs": 16,
+      "summarized_paragraphs": 16,
+      "paper_D_states": {
+        "analyzed": 10,
+        "failed": 6
+      },
+      "knowledge_units": 43,
+      "background_states": {
+        "pending": 13,
+        "unconfirmed": 27,
+        "partial": 3
+      },
+      "content_groups": 7,
+      "paragraph_relations": 24,
+      "accepted_explanation_functions": {
+        "defines_term": 3
+      },
+      "unique_textbook_units": 2,
+      "source_review_curation": {
+        "background": {
+          "reviewer": "assistant source comparison; not independent human validation",
+          "reviewed_positive_rows": 7,
+          "excluded_support_rows": 4,
+          "narrowed_support_rows": 0,
+          "generated_text_corrections": 0,
+          "interpretation": "Source-bound assistant review; original model responses preserved. This is not independent human validation."
+        },
+        "flow": {
+          "reviewer": "assistant source review of generated Korean terminology; original model artifacts retained",
+          "reviewed_positive_rows": 0,
+          "excluded_support_rows": 0,
+          "narrowed_support_rows": 0,
+          "generated_text_corrections": 5,
+          "interpretation": "Source-bound assistant review; original model responses preserved. This is not independent human validation."
+        }
+      },
+      "flow_status": "complete"
+    },
+    {
+      "case": "psychology_caffeine",
+      "paper_title": "Borota et al. (2014), Post-study caffeine administration enhances memory consolidation in humans",
+      "recognized_paragraphs": 22,
+      "summarized_paragraphs": 22,
+      "paper_D_states": {
+        "analyzed": 17,
+        "failed": 5
+      },
+      "knowledge_units": 56,
+      "background_states": {
+        "pending": 35,
+        "unconfirmed": 18,
+        "partial": 3
+      },
+      "content_groups": 9,
+      "paragraph_relations": 20,
+      "accepted_explanation_functions": {
+        "elaborates": 3
+      },
+      "unique_textbook_units": 1,
+      "source_review_curation": {
+        "background": {
+          "reviewer": "assistant source comparison; not independent human validation",
+          "reviewed_positive_rows": 10,
+          "excluded_support_rows": 7,
+          "narrowed_support_rows": 3,
+          "generated_text_corrections": 0,
+          "interpretation": "Source-bound assistant review; original model responses preserved. This is not independent human validation."
+        },
+        "flow": {
+          "reviewer": "assistant source comparison and generated Korean translation corrections; no new model evidence",
+          "reviewed_positive_rows": 0,
+          "excluded_support_rows": 0,
+          "narrowed_support_rows": 0,
+          "generated_text_corrections": 20,
+          "interpretation": "Source-bound assistant review; original model responses preserved. This is not independent human validation."
+        }
+      },
+      "flow_status": "partial"
+    }
+  ],
+  "limitations": [
+    "Selected textbook candidates only; absence is unproven.",
+    "Source-specific PDF intake adjustments and assistant review/display corrections are included.",
+    "Figures, tables and mathematical content are not comprehensively interpreted.",
+    "No personal mastery, readiness percentage or learning gain is measured."
+  ]
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GraphANCHOR | Knowledge Workspace</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/learning.css">
+  <link rel="stylesheet" href="/assets/graph-workspace.css">
+  <script defer src="/assets/vendor/cytoscape.min.js"></script>
+  <script defer src="/assets/vendor/cola.min.js"></script>
+  <script defer src="/assets/vendor/cytoscape-cola.js"></script>
+  <script defer src="/assets/vendor/lucide.min.js"></script>
+  <script defer src="/assets/app.js"></script>
+  <script defer src="/assets/learning.js"></script>
+  <script defer src="/assets/graph-workspace.js"></script>
+  <script defer src="/assets/graph-motion.js"></script>
+</head>
+<body>
+<header class="app-header">
+  <a class="brand" href="/" aria-label="GraphANCHOR 홈"><img src="/assets/logo.png" alt="GraphANCHOR"></a>
+  <span class="workspace-label">KNOWLEDGE WORKSPACE</span>
+  <div class="header-actions"><span id="connection" class="connection">연결 확인 중</span><button id="new-run" class="secondary"><i data-lucide="plus"></i>새 분석</button></div>
+</header>
+<main>
+<section id="upload-screen" class="upload-screen">
+  <div class="page-heading"><div class="eyebrow">01 / DOCUMENTS</div><h1>논문과 배경지식을 연결하세요.</h1></div>
+  <form id="upload-form">
+    <div class="upload-grid">
+      <label class="dropzone" id="textbook-drop"><input id="textbook-file" type="file" accept=".pdf,application/pdf"><span class="document-kind"><span class="source-dot base"></span>TEXTBOOK · 선택</span><i data-lucide="book-open" class="document-icon"></i><strong>교과서 PDF</strong><span class="file-name" id="textbook-name">파일 선택 또는 드래그</span><small>PDF · 최대 256 MiB</small><button type="button" class="remove-file icon-button" data-remove="textbook" title="교과서 파일 제거" hidden><i data-lucide="x"></i></button></label>
+      <label class="dropzone" id="paper-drop"><input id="paper-file" type="file" accept=".pdf,application/pdf" required><span class="document-kind"><span class="source-dot paper"></span>PAPER</span><i data-lucide="file-text" class="document-icon"></i><strong>목표 논문 PDF</strong><span class="file-name" id="paper-name">파일 선택 또는 드래그</span><small>PDF · 최대 256 MiB</small><button type="button" class="remove-file icon-button" data-remove="paper" title="논문 파일 제거" hidden><i data-lucide="x"></i></button></label>
+    </div>
+    <div class="upload-footer"><details><summary>분석 설정</summary><div class="analysis-settings"><label>검색 Seed 수<input id="seed-limit" type="number" min="0" max="1000" value="5"><small>0 = 전체 후보</small></label><label>교과서 검색 범위<input id="scope-units" type="number" min="1" max="500" value="20"><small>본문 블록 수</small></label></div></details><button id="generate" type="submit" class="primary" disabled><i data-lucide="workflow"></i><span id="generate-label">Knowledge Graph 생성</span><i data-lucide="arrow-right"></i></button></div>
+    <label class="upload-provider">지식 분석<select id="upload-provider"><option value="extractive">원문·PURE 기반 후보</option><option value="llm" disabled>학과 LLM 분석</option></select></label>
+  </form>
+  <p id="upload-error" class="error" role="alert" hidden></p>
+  <section class="history"><h2>최근 분석</h2><div id="history-list" class="history-list"></div></section>
+</section>
+<section id="progress-screen" class="progress-screen" hidden>
+  <div class="eyebrow">02 / ANALYSIS</div><h1 id="progress-title">지식을 구조화하고 있습니다.</h1><p id="progress-documents"></p>
+  <div class="progress-summary"><span id="stage-label">분석 대기 중</span><time id="elapsed">00:00</time></div><div class="progress-track"><div id="progress-bar"></div></div>
+  <ol id="stages" class="stages"></ol><div id="pipeline-error" class="error" role="alert" hidden></div>
+  <div class="progress-actions"><button id="background" class="secondary">문서 목록으로</button><button id="retry-status" class="secondary" hidden>상태 다시 확인</button></div>
+</section>
+<section id="explore-screen" class="explore-screen" hidden>
+  <div class="graph-heading"><div><div class="eyebrow">03 / KNOWLEDGE GRAPH</div><h1 id="graph-title">Knowledge Graph</h1><p id="graph-documents"></p></div><div class="graph-heading-actions"><button id="export-png" class="icon-button" title="그래프 PNG 다운로드"><i data-lucide="image-down"></i></button><details class="download-menu"><summary title="분석 CSV 다운로드"><i data-lucide="download"></i></summary><div id="downloads"></div></details></div></div>
+  <div class="graph-toolbar"><div class="segmented" role="group" aria-label="지식 출처"><button data-mode="base" aria-pressed="false">Base KG</button><button data-mode="integrated" aria-pressed="true" class="active">Integrated</button><button data-mode="paper" aria-pressed="false">Paper KG</button></div><label class="purpose-label">관점<select id="purpose"><option value="overview">전체 개요</option><option value="background">배경지식 강조</option><option value="experiment">실험·방법 강조</option><option value="paper_specific">논문 비대응 개념 강조</option></select></label><button id="toggle-controls" class="secondary" aria-expanded="false"><i data-lucide="sliders-horizontal"></i>표시 설정</button></div>
+  <details id="learning-panel" class="learning-panel">
+    <summary>목표별 읽기 준비 <span id="learning-badge">미분석</span></summary>
+    <div class="learning-actions"><label>분석 모드<select id="learning-provider"><option value="extractive">원문·PURE 기반 후보</option><option value="llm" disabled>학과 LLM 분석</option></select></label><button id="generate-learning" class="secondary"><i data-lucide="layers"></i>지식 레이어 생성</button><span id="learning-status" role="status"></span></div>
+    <div id="learning-content" hidden>
+      <div class="learning-filters"><label>지식 차원<select id="learning-type"><option value="">전체</option><option value="factual">사실적 지식</option><option value="conceptual">개념적 지식</option><option value="procedural">절차적 지식</option><option value="metacognitive">메타인지적 지식</option><option value="unclassified">미분류</option></select></label><label>인지 과정<select id="learning-process"><option value="">전체</option><option value="remember">식별·기억</option><option value="understand">이해·설명</option><option value="apply">적용</option><option value="analyze">분석·비교</option><option value="evaluate">평가</option><option value="create">창안</option></select></label><label class="objective-picker">읽기 목표 후보<select id="learning-objective"><option value="">전체 개념 그래프</option></select></label></div>
+      <div id="objective-detail"></div>
+      <details class="learning-audit"><summary>분석 체계와 한계</summary><div id="learning-audit"></div></details>
+    </div>
+  </details>
+  <aside id="controls" class="controls" hidden>
+    <div class="control-row graph-display-controls"><label>관계 표시<select id="edge-display"><option value="backbone">복습 축과 주변 관계</option><option value="all">모든 관계</option></select></label><label>노드 간격<input id="graph-spacing" type="range" min="80" max="160" value="100" aria-label="노드 간격"></label><label>글자 크기<input id="graph-font" type="range" min="16" max="30" value="24" aria-label="글자 크기"></label><label>관계 농도<input id="graph-opacity" type="range" min="15" max="85" value="45" aria-label="관계 농도"></label></div>
+    <div class="control-row"><label>표시 개념 수 <output id="limit-value">20</output><input type="range" id="limit" min="5" max="150" step="5" value="20"></label><label>최소 연관도 <output id="score-value">0</output><input type="range" id="min-score" min="0" max="100" value="0"></label><label>배치<select id="layout"><option value="overview">지식 흐름 개요</option><option value="layers">선행 후보 상세</option><option value="network">네트워크</option></select></label><label>선행 탐색 깊이<input id="depth" type="number" min="0" max="20" value="2"></label></div>
+    <fieldset><legend>개념 유형</legend><div id="ontology-filters" class="check-list"></div></fieldset><fieldset><legend>관계 유형</legend><div id="relation-filters" class="check-list"></div></fieldset>
+  </aside>
+  <div class="graph-frame"><div id="graph" tabindex="0" aria-label="지식 그래프"></div><div id="graph-loading" class="graph-message" hidden>그래프 불러오는 중…</div><div id="graph-empty" class="graph-message" hidden>표시 조건에 맞는 개념이 없습니다.</div>
+    <canvas id="layer-bands" aria-hidden="true"></canvas>
+    <canvas id="graph-map" width="220" height="100" tabindex="0" role="button" aria-label="그래프 전체 지도 · 클릭한 위치로 이동" title="전체 지도 · 클릭한 위치로 이동"></canvas>
+    <div class="canvas-tools"><button id="fit" class="icon-button" title="전체 그래프 맞춤"><i data-lucide="scan"></i></button><button id="zoom-in" class="icon-button" title="확대"><i data-lucide="plus"></i></button><button id="zoom-out" class="icon-button" title="축소"><i data-lucide="minus"></i></button><button id="reset-layout" class="icon-button" title="기본 배치로 정리 · 고정 해제"><i data-lucide="rotate-ccw"></i></button><button id="exit-local" class="icon-button" title="전체 범위로 돌아가기" hidden><i data-lucide="expand"></i></button></div>
+    <div class="canvas-search"><i data-lucide="search"></i><input id="search" type="search" placeholder="현재 그래프에서 개념 찾기" aria-label="개념 검색"></div>
+    <button id="clear-target" class="target-badge" hidden><i data-lucide="x"></i><span></span></button>
+    <div id="legend" class="legend"><div class="legend-sources"><span><b class="source-dot base"></b>교과서</span><span><b class="source-dot shared"></b>표기 대응</span><span><b class="source-dot paper"></b>논문</span></div><div class="legend-lines"><span><b class="line prerequisite"></b>선행 후보 →</span><span><b class="line definition"></b>정의 참조 →</span><span><b class="line semantic"></b>의미 관계</span><span><b class="line context"></b>공출현</span><span><b class="line alignment"></b>표기 대응</span></div></div>
+    <section id="inspector" class="inspector" role="dialog" aria-label="선택 항목의 근거" hidden><div class="inspector-top"><span id="inspector-kind"></span><button id="close-inspector" class="icon-button" title="상세 닫기"><i data-lucide="x"></i></button></div><div id="inspector-body"></div></section>
+  </div>
+  <footer class="graph-footer"><span id="graph-counts"></span><span id="view-status" role="status"></span></footer>
+  <details class="analysis-notes"><summary>분석 해석 시 주의사항</summary><ul><li>선행관계는 RefD 기반 가설이며, 검증된 학습 순서가 아닙니다.</li><li>표기 대응은 의미의 동일함을, 비대응은 교과서 전체의 부재나 과학적 novelty를 보장하지 않습니다.</li><li>연관도는 자동 Seed 문맥과의 TF-IDF 코사인 유사도이며, 학습 중요도나 숙련도가 아닙니다.</li><li>Base KG는 선택된 교과서 범위입니다. 표시 수를 줄이면 중간 선행 개념이 생략될 수 있습니다.</li></ul><div id="manifest-notes"></div></details>
+</section>
+</main>
+<div id="toast" class="toast" role="status" hidden></div>
+</body></html>

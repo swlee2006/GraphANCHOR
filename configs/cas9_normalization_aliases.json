@@ -1,0 +1,33 @@
+{
+  "Cas9": [
+    "cas9",
+    "cas9 protein",
+    "cas9 proteins"
+  ],
+  "crRNA": [
+    "crrna",
+    "crrnas",
+    "crispr rnas"
+  ],
+  "tracrRNA": [
+    "tracrrna"
+  ],
+  "PAM sequence": [
+    "pam",
+    "pam sequence",
+    "pam motif",
+    "pam motifs"
+  ],
+  "chimeric RNA": [
+    "chimeric rna",
+    "chimeric rnas"
+  ],
+  "double-stranded DNA": [
+    "dsdna",
+    "double stranded dna",
+    "double-stranded dna"
+  ],
+  "guide RNA": [
+    "guide rna"
+  ]
+}

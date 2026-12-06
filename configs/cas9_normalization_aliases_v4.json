@@ -1,0 +1,15 @@
+{
+  "Cas9": ["cas9", "cas9 protein", "cas9 proteins"],
+  "Cas protein": ["cas protein", "cas proteins"],
+  "CRISPR": ["crispr", "crisprs", "crisprs)"],
+  "CRISPR-Cas system": ["crispr-cas system", "crispr/cas systems", "crisprcas system", "crispr-cas9 system"],
+  "crRNA": ["crrna", "crrnas"],
+  "tracrRNA": ["tracrrna"],
+  "PAM sequence": ["pam", "pam motif", "pam motifs", "pam sequence", "canonical pam"],
+  "phage": ["phage", "phages", "bacteriophages"],
+  "phage DNA": ["phage dna"],
+  "guide RNA": ["guide rna"],
+  "RNA": ["rna", "rnas", "rna molecules"],
+  "double-stranded DNA": ["dsdna"],
+  "DNA repair": ["dna repair", "dna repair system", "repair system"]
+}

@@ -1,0 +1,36 @@
+{
+  "cases": [
+    {
+      "id": "psychology_testing",
+      "run_id": "e3062026-1111-4111-8111-000000000001",
+      "label": "다시 읽기와 시험 보기: 무엇을 복습해야 이해할 수 있을까?",
+      "paper_title": "Roediger & Karpicke (2006), Test-Enhanced Learning",
+      "paper_url": "https://learninglab.psych.purdue.edu/downloads/2006/2006_Roediger_Karpicke_PsychSci.pdf",
+      "textbook_slug": "psychology-2e",
+      "textbook_title": "OpenStax Psychology 2e",
+      "review_focus": "Distinguish encoding, storage and retrieval from experimental restudy/testing conditions. Preserve the immediate versus delayed outcome and no-feedback conditions. A retrieval definition does not explain the experimental effect."
+    },
+    {
+      "id": "biology_cas9",
+      "run_id": "e3062026-1111-4111-8111-000000000002",
+      "label": "DNA·RNA 배경에서 Cas9의 작동 방식으로",
+      "paper_title": "Jinek et al. (2012), A Programmable Dual-RNA–Guided DNA Endonuclease in Adaptive Bacterial Immunity",
+      "paper_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6286148/",
+      "textbook_slug": "biology-2e",
+      "textbook_title": "OpenStax Biology 2e",
+      "review_focus": "Distinguish guide RNA, tracrRNA, crRNA and DNA substrate; preserve PAM and cleavage conditions. General DNA/RNA and enzyme knowledge does not establish the dual-RNA Cas9 mechanism. Do not replace bacterial immunity with an unrelated human genome-editing application.",
+      "requires_local_paper": true
+    },
+    {
+      "id": "psychology_caffeine",
+      "run_id": "e3062026-1111-4111-8111-000000000003",
+      "label": "커피와 기억: 익숙한 주제에서 실험 조건 이해하기",
+      "paper_title": "Borota et al. (2014), Post-study caffeine administration enhances memory consolidation in humans",
+      "paper_url": "https://www.nature.com/articles/nn.3623.pdf",
+      "paper_landing_url": "https://pubmed.ncbi.nlm.nih.gov/24413697/",
+      "textbook_slug": "psychology-2e",
+      "textbook_title": "OpenStax Psychology 2e",
+      "review_focus": "Distinguish post-study administration and consolidation from attention during study and retrieval at test. Preserve the specific discrimination task, 24-hour interval and dose conditions. Do not generalize this result to coffee always improving studying or all memory."
+    }
+  ]
+}

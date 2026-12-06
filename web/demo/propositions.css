@@ -1,0 +1,26 @@
+.proposition-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0}
+.proposition-status{margin-right:auto;font-size:12px;color:var(--muted)}
+.proposition-toolbar input{width:200px;padding:8px;border:1px solid var(--border);border-radius:4px}
+.proposition-toolbar select{max-width:240px}
+.proposition-caution{font-size:12px;color:var(--muted);margin:8px 0 16px}
+.proposition-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.proposition-columns>section{min-width:0;padding:16px 18px}
+.proposition-columns>section+section{border-left:1px solid var(--border)}
+.proposition-columns h2,.proposition-context h2{font-size:14px;margin:0 0 14px}
+.proposition-list{max-height:600px;overflow:auto;overscroll-behavior:contain;padding-right:6px}
+.proposition-item{padding:12px 10px;border-bottom:1px solid var(--border);border-left:3px solid transparent;overflow-wrap:anywhere}
+.proposition-item.selected{border-left-color:var(--green);background:#edf3ef}
+.proposition-select{display:block;background:none;border:0;padding:0;text-align:left;font-size:14px;line-height:1.65;color:#263a33;width:100%;cursor:pointer}
+.proposition-item>small{display:block;color:var(--muted);font-size:11px;margin-top:6px}
+.proposition-item details{margin-top:8px;font-size:12px}
+.proposition-item summary{cursor:pointer;color:var(--green)}
+.proposition-item blockquote{margin:10px 0;border-left:2px solid #b8c9be;padding-left:10px}
+.proposition-cues,.proposition-frame{font-size:12px;color:#596b62;overflow-wrap:anywhere}
+.proposition-context{margin-top:24px}
+.proposition-context>header{display:flex;justify-content:space-between;align-items:center}
+.proposition-canvas{height:540px;border:1px solid var(--border);background:#fafbf8}
+.proposition-active .graph-footer,.proposition-active .graph-heading-actions{display:none!important}
+.proposition-method{border-top:1px solid var(--border);padding:14px 0;margin-top:20px;font-size:12px}
+.proposition-method summary{cursor:pointer}.proposition-method a{display:block;margin:8px 0}
+.kg-focus [hidden]{display:none!important}
+@media(max-width:800px){.proposition-columns{grid-template-columns:minmax(0,1fr)}.proposition-columns>section+section{border-left:0;border-top:1px solid var(--border)}.proposition-list{max-height:450px}.proposition-columns>section{padding:14px 0}.proposition-toolbar input{width:100%}.proposition-toolbar select{max-width:100%}}

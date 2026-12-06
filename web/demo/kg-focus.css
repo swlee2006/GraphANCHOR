@@ -1,0 +1,59 @@
+/* The original workspace remains available at /. This presentation is KG-only. */
+.kg-focus .workspace-label,
+.kg-focus #connection,
+.kg-focus .purpose-label,
+.kg-focus #toggle-controls,
+.kg-focus #controls,
+.kg-focus #learning-panel,
+.kg-focus #reading-guide,
+.kg-focus .analysis-notes,
+.kg-focus #graph-map,
+.kg-focus .upload-footer details,
+.kg-focus .upload-provider,
+.kg-focus .node-actions { display: none !important; }
+.kg-focus .legacy-source-tabs,
+.kg-focus #layer-bands { display: none !important; }
+.kg-focus main { max-width: none; }
+.kg-focus .graph-toolbar { flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+.kg-focus .focus-scope { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 12px; }
+.kg-focus .focus-scope input { width: 150px; accent-color: var(--green); }
+.kg-focus .focus-scope output { min-width: 3ch; text-align: right; }
+.kg-focus .graph-stage { grid-template-columns: minmax(0, 1fr); }
+.kg-focus .graph-frame { height: max(540px, calc(100dvh - 310px)); min-height: 540px; }
+.kg-focus .graph-footer { min-height: 32px; padding: 8px 0; flex-wrap: wrap; gap: 6px 20px; }
+.kg-focus .focus-caution { margin: 0; font-size: 11px; color: var(--muted); }
+.kg-focus .graph-heading .eyebrow { display: none; }
+.kg-focus .graph-heading h1 { font-size: 20px; }
+.kg-focus .graph-heading p { margin-bottom: 0; }
+.kg-focus .app-header { min-height: 64px; }
+.kg-focus .graph-toolbar > .canvas-search { position: static; margin-left: 10px; }
+.kg-focus .graph-toolbar .canvas-search input { width: 170px; }
+.focus-comparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); border: 1px solid var(--border); }
+.focus-pane { min-width: 0; background: #fafbf8; }
+.focus-pane + .focus-pane { border-left: 1px solid var(--border); }
+.focus-pane > header { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.focus-pane h2 { font-size: 13px; font-weight: 600; margin: 0; }
+.focus-canvas { height: max(500px, calc(100dvh - 360px)); }
+.kg-focus #legend { position: static; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 10px 0; width: fit-content; max-width: 100%; border: 0; background: transparent; padding: 0; }
+.kg-focus #inspector { position: fixed; z-index: 40; width: min(410px,calc(100vw - 24px)); right: auto; bottom: auto; max-height: min(620px,65dvh); box-shadow: 0 8px 30px #213f3526; }
+.focus-definition { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+.focus-definition p { font-size: 14px; line-height: 1.7; }
+.focus-definition small { display: block; color: var(--muted); }
+.focus-related { font-size: 12px; margin: 6px 0; }
+.focus-metrics { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; }
+.focus-metrics summary { font-size: 12px; color: var(--muted); cursor: pointer; }
+@media (max-width: 800px) {
+  .focus-comparison { grid-template-columns: minmax(0,1fr); }
+  .focus-pane + .focus-pane { border-left: 0; border-top: 1px solid var(--border); }
+  .focus-canvas { height: 480px; }
+}
+@media (max-width: 650px) {
+  .kg-focus .focus-scope { width: 100%; margin-left: 0; }
+  .kg-focus .focus-scope input { flex: 1; min-width: 60px; }
+  .kg-focus .graph-frame { height: 65dvh; min-height: 460px; }
+  .kg-focus .canvas-search { max-width: calc(100% - 80px); }
+  .kg-focus .legend { max-width: calc(100% - 24px); }
+  .kg-focus .graph-heading h1 { font-size: 17px; overflow-wrap: anywhere; }
+  .kg-focus .graph-toolbar > .canvas-search { margin-left: 0; width: 100%; max-width: none; }
+  .kg-focus .graph-toolbar .canvas-search input { width: 100%; }
+}

@@ -1,0 +1,105 @@
+{
+  "95abe930d33efbeddcb3dfda95be8989dcc1bcb7cfd30e4ba9d1a241f22d1f76": {
+    "abstract_unit_id": "pdf_p00001_b0003",
+    "basis": "user_verified_abstract_immediately_after_authors"
+  },
+  "bc57bbf7e52f25c8fb36044fcb44f843a67e0c1d9ba79bb2dcf797545e56fe5b": {
+    "basis": "Source PDF layout review: author affiliations, page furniture and split figure captions are not scientific prose.",
+    "unit_roles": {
+      "pdf_p00001_b0001": "metadata",
+      "pdf_p00001_b0007": "metadata",
+      "pdf_p00001_b0008": "metadata",
+      "pdf_p00002_b0007": "metadata",
+      "pdf_p00003_b0007": "metadata",
+      "pdf_p00003_b0008": "metadata",
+      "pdf_p00007_b0001": "metadata",
+      "pdf_p00003_b0021": "caption",
+      "pdf_p00004_b0004": "caption",
+      "pdf_p00005_b0008": "caption"
+    }
+  },
+  "26680fadb7dfbcb65e0fba690e435f93c2b2b7abcb82e57eebd4e41922f5be85": {
+    "title": "Post-study caffeine administration enhances memory consolidation in humans",
+    "abstract_unit_id": "pdf_p00001_b0018",
+    "abstract_status": "source_reviewed_abstract",
+    "basis": "Reviewed corrected publisher PDF: abstract below author list, page furniture/reference blocks excluded, split same-page sentences reconstructed. Corrections retained as body.",
+    "unit_roles": {
+      "pdf_p00001_b0000": "metadata",
+      "pdf_p00001_b0001": "metadata",
+      "pdf_p00001_b0017": "metadata",
+      "pdf_p00001_b0019": "metadata",
+      "pdf_p00001_b0020": "metadata",
+      "pdf_p00001_b0021": "metadata",
+      "pdf_p00002_b0000": "metadata",
+      "pdf_p00002_b0001": "metadata",
+      "pdf_p00002_b0012": "metadata",
+      "pdf_p00003_b0000": "metadata",
+      "pdf_p00003_b0001": "metadata",
+      "pdf_p00003_b0007": "metadata",
+      "pdf_p00003_b0008": "metadata",
+      "pdf_p00003_b0009": "metadata",
+      "pdf_p00003_b0010": "metadata",
+      "pdf_p00003_b0011": "metadata",
+      "pdf_p00003_b0031": "metadata",
+      "pdf_p00004_b0000": "metadata",
+      "pdf_p00004_b0011": "metadata",
+      "pdf_p00005_b0000": "metadata",
+      "pdf_p00005_b0003": "metadata",
+      "pdf_p00005_b0005": "metadata",
+      "pdf_p00006_b0000": "metadata",
+      "pdf_p00006_b0003": "metadata",
+      "pdf_p00006_b0005": "metadata",
+      "pdf_p00003_b0014": "references",
+      "pdf_p00003_b0016": "references",
+      "pdf_p00003_b0018": "references",
+      "pdf_p00003_b0020": "references",
+      "pdf_p00003_b0022": "references",
+      "pdf_p00003_b0024": "references",
+      "pdf_p00003_b0026": "references",
+      "pdf_p00003_b0028": "references",
+      "pdf_p00003_b0030": "references",
+      "pdf_p00004_b0007": "references",
+      "pdf_p00004_b0009": "references"
+    },
+    "paragraph_merges": [
+      [
+        "pdf_p00001_b0003",
+        "pdf_p00001_b0004"
+      ],
+      [
+        "pdf_p00001_b0005",
+        "pdf_p00001_b0006",
+        "pdf_p00001_b0007"
+      ],
+      [
+        "pdf_p00001_b0008",
+        "pdf_p00001_b0009"
+      ],
+      [
+        "pdf_p00001_b0010",
+        "pdf_p00001_b0011"
+      ],
+      [
+        "pdf_p00001_b0012",
+        "pdf_p00001_b0013"
+      ],
+      [
+        "pdf_p00001_b0014",
+        "pdf_p00001_b0015"
+      ],
+      [
+        "pdf_p00004_b0003",
+        "pdf_p00004_b0004"
+      ]
+    ]
+  },
+  "c957ab90e2fa8ce4139af6bedeacdb2ffeee80dc46e08011d625a37f52c11aec": {
+    "unit_roles": {
+      "pdf_p00001_b0007": "metadata",
+      "pdf_p00004_b0012": "caption",
+      "pdf_p00004_b0018": "caption",
+      "pdf_p00006_b0002": "metadata"
+    },
+    "basis": "Assistant source layout review excludes correspondence, isolated headerless table cells, and acknowledgments from scientific prose; originals retained."
+  }
+}
