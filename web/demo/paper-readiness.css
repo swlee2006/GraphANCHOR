@@ -6,14 +6,14 @@
 .readiness-controls .primary{margin-left:auto}
 .readiness-legend{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:12px;margin:8px 0 16px;color:#4e6572}
 .readiness-legend span{display:flex;align-items:center;gap:6px}
-.readiness-legend i{width:15px;height:15px;border:1px solid #aebdc6;border-radius:3px;background:#edf0f2}
-.readiness-legend [data-status=covered]{background:#dbeefa}
-.readiness-legend [data-status=partial]{background:linear-gradient(90deg,#c4e3f8 50%,#f4f7fa 50%)}
-.readiness-legend [data-status=unconfirmed]{background:#f9ecd8}
-.readiness-legend [data-status=pending]{border-style:dashed}
-.readiness-legend [data-status=failed]{background:#f8e6e5;border-color:#b65b54}
+.readiness-legend i{width:15px;height:15px;border:1px solid #aebdc6;border-radius:50%;background:#edf0f2}
+.readiness-legend i[data-status=covered]{background:#388cca}
+.readiness-legend i[data-status=partial]{background:#388cca;border:2px dashed #b96559}
+.readiness-legend i[data-status=unconfirmed]{background:#f9ecd8}
+.readiness-legend i[data-status=pending]{border-style:dashed}
+.readiness-legend i[data-status=failed]{background:#f8e6e5;border-color:#b65b54}
 .readiness-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,365px);gap:18px;align-items:start}
-.readiness-canvas{height:560px;min-width:0;border:1px solid #dbe4e7;border-radius:8px;background:#fff;touch-action:none}
+.readiness-canvas{position:relative;height:560px;min-width:0;border:1px solid #dbe4e7;border-radius:8px;background:#fff;touch-action:none}
 .readiness-detail{min-width:0;max-height:650px;overflow:auto;padding:0 12px 12px 0;overflow-wrap:anywhere}
 .readiness-detail h3{font-size:17px;line-height:1.6;margin:0 0 6px;font-weight:600}
 .readiness-detail h4{font-size:13px;margin:0 0 6px;font-weight:600}
@@ -36,5 +36,20 @@
 .readiness-accessible-list{margin-top:16px}
 .readiness-accessible-list>summary{font-size:13px;color:#4d6978}
 .readiness-active .canvas-toolbar,.readiness-active .graph-footer,.readiness-active #toggle-controls,.readiness-active #learning-panel{display:none!important}
-@media(max-width:950px){.readiness-body{grid-template-columns:1fr}.readiness-detail{max-height:none;overflow:visible;padding:0}.readiness-canvas{height:460px}}
-@media(max-width:600px){.readiness-workspace{padding:16px 12px}.readiness-heading h2{font-size:18px}.readiness-canvas{height:420px}.readiness-controls .primary{margin-left:0}.readiness-controls button{min-height:44px}.readiness-legend{gap:8px 12px}}
+@media(max-width:950px){.readiness-body{grid-template-columns:1fr}.readiness-detail{max-height:none;overflow:visible;padding:0}.readiness-canvas{position:relative;height:460px}}
+@media(max-width:600px){.readiness-workspace{padding:16px 12px}.readiness-heading h2{font-size:18px}.readiness-canvas{position:relative;height:420px}.readiness-controls .primary{margin-left:0}.readiness-controls button{min-height:44px}.readiness-legend{gap:8px 12px}}
+
+.readiness-lead{font-size:14px;line-height:1.8;color:#566b77;margin:10px 0 16px}
+.readiness-breadcrumb{font-size:13px;color:#6b5149;line-height:1.7;margin:8px 0 14px}
+.readiness-legend i[data-status=paper]{border:1.5px dashed #b96559;border-radius:6px;background:#fce9e3;width:23px}
+.readiness-legend i[data-status=unconfirmed]{background:#fff9f6;border-color:#ce8c7f}
+.readiness-legend i[data-status=failed]{background:#e4e9ed;border-color:#8799a4;border-style:dashed}
+.readiness-tooltip{position:absolute;z-index:20;pointer-events:none;max-width:260px;padding:8px 10px;border:1px solid #d8e1e6;border-radius:6px;background:#fff;box-shadow:0 3px 12px #233a4820;font-size:12px;line-height:1.6;color:#314956;overflow-wrap:anywhere}
+.readiness-tooltip[hidden]{display:none}
+.readiness-analysis{margin-top:20px;padding:14px 0;border-top:1px solid #dbe4e7;font-size:13px}
+.readiness-analysis>summary,.readiness-accessible-list>summary{cursor:pointer;min-height:32px}
+.readiness-analysis button{margin:8px 0;min-height:40px}
+.readiness-detail{max-height:880px}
+@media(max-width:950px){.readiness-detail{max-height:none}}
+
+.readiness-active #comparison-summary,.readiness-active #source-comparison-status{display:none!important}

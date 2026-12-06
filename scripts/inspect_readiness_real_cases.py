@@ -29,7 +29,7 @@ def main():
             if args.case and case['id']!=args.case:continue
             run=args.run_root/case['run_id'];status=run/'analysis/pipeline_status.json'
             if not status.is_file() or json.loads(status.read_text()).get('status')!='complete':continue
-            out=run/'analysis/browser_evaluation';out.mkdir(parents=True,exist_ok=True)
+            out=run/'analysis/browser_evaluation_region_map';out.mkdir(parents=True,exist_ok=True)
             page=browser.new_page(viewport=dict(width=1440,height=1000));errors=[];blocked_posts=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
             def guard(route):
@@ -44,7 +44,7 @@ def main():
             value=page.evaluate('readinessUI.value')
             flattened=[k for g in value['sections'] for k in g['paragraph_ids']]
             all_present=flattened==[p['id'] for p in value['paragraphs']]
-            font=page.evaluate("Math.min(...readinessUI.cy.nodes().map(n=>Number(n.style('font-size').replace('px',''))*readinessUI.cy.zoom()))")
+            font=page.evaluate("Math.min(...readinessUI.cy.nodes().filter(n=>['section','paragraph'].includes(n.data('kind'))).map(n=>Number(n.style('font-size').replace('px',''))*readinessUI.cy.zoom()))")
             page.screenshot(path=str(out/'overview-desktop.png'),full_page=True)
             before=page.evaluate('readinessUI.cy.nodes().map(n=>[n.id(),n.position()])')
             page.locator('#readiness-overlay').click();page.locator('#readiness-overlay').click()
@@ -81,17 +81,23 @@ def main():
                     textbook_map=dict(chapters=page.evaluate('sourceUI.result.textbook_map.chapters.length'),selected_unit=page.evaluate('sourceUI.result.selected_textbook_unit_id'))
                     page.screenshot(path=str(out/'textbook-map-desktop.png'),full_page=True)
                     page.locator('#readiness-tab').click()
+                    page.wait_for_function('readinessUI.active && readinessUI.value !== null')
+            page.evaluate('readinessCollapse.onclick()')
+            visible_units=page.evaluate("readinessUI.cy.nodes().filter(n=>n.data('kind')==='knowledge').length")
+            assert visible_units==len(value['knowledge'])
             page.set_viewport_size(dict(width=390,height=844));page.wait_for_timeout(300)
+            assert page.locator('#readiness-workspace').is_visible()
+            assert not page.locator('#comparison-summary').is_visible()
             page.screenshot(path=str(out/'overview-mobile.png'),full_page=True)
             mobile=page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-            record=dict(case=case['id'],actual_saved_outputs=True,initial_screen_seconds=load_seconds,all_source_paragraphs_in_overview=all_present,
+            record=dict(case=case['id'],actual_saved_outputs=True,initial_screen_seconds=load_seconds,all_source_paragraphs_in_overview=all_present,all_knowledge_glyphs_visible=visible_units==len(value['knowledge']),
                         effective_min_node_font_px=round(font,2),overlay_preserves_layout=fixed,evidence_navigation=trace,background_explorer=explorer,
                         textbook_map=textbook_map,mobile_no_horizontal_overflow=mobile,unexpected_model_posts_blocked=blocked_posts,page_errors=errors,
                         interpretation='Automated navigation/traceability check. Known target IDs are selected programmatically; novice discoverability is assessed separately, not measured by this script.')
-            atomic_json(run/'analysis/readiness_browser_evaluation.json',record);records.append(record)
+            atomic_json(run/'analysis/readiness_region_map_evaluation.json',record);records.append(record)
             print(json.dumps(record,ensure_ascii=False),flush=True);page.close()
         browser.close()
-    atomic_json(args.run_root.parent/'browser_evaluation_comparison.json',records)
+    atomic_json(args.run_root.parent/'region_map_evaluation_comparison.json',records)
 
 
 if __name__=='__main__':main()

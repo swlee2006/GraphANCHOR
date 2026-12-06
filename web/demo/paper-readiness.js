@@ -2,32 +2,37 @@
 
 // Whole-document overview. Expanding, selecting and changing colors never infer.
 const readinessUI={active:false,initialRun:null,run:null,request:0,poll:null,value:null,cy:null,
-  expanded:new Set(),overlay:true,selected:null};
+  expanded:new Set(),overlay:true,selected:null,focus:null,map:null};
 const readinessTab=el('button','읽기 준비도');readinessTab.id='readiness-tab';readinessTab.type='button';
 readinessTab.setAttribute('aria-pressed','false');modes.prepend(readinessTab);
 const readinessScreen=el('section',undefined,'readiness-workspace');readinessScreen.id='readiness-workspace';readinessScreen.hidden=true;
 const readinessHeading=el('div',undefined,'readiness-heading');
-readinessHeading.append(el('h2','논문의 흐름과 교과서의 설명 범위'));
+readinessHeading.append(el('h2','논문 전체와 교과서의 설명 범위'));
+const readinessLead=el('p','논문의 내용 묶음에서 파란 지식 조각을 찾아보세요. 선택하면 설명된 구절과 교과서 근거를 확인할 수 있습니다.','readiness-lead');
+const readinessAnalysis=el('details',undefined,'readiness-analysis');readinessAnalysis.append(el('summary','분석 범위 확인'));
 const readinessNotice=el('p',undefined,'readiness-notice');readinessNotice.setAttribute('role','status');
 const readinessControls=el('div',undefined,'readiness-controls');
-const readinessOverlay=el('button','교과서 설명 범위','secondary');readinessOverlay.type='button';readinessOverlay.id='readiness-overlay';readinessOverlay.setAttribute('aria-pressed','true');
-const readinessCollapse=el('button','절별로 접기','secondary');readinessCollapse.type='button';
-const readinessFit=el('button','전체 보기','secondary');readinessFit.type='button';
+const readinessOverlay=el('button','교과서 겹쳐 보기','secondary');readinessOverlay.type='button';readinessOverlay.id='readiness-overlay';readinessOverlay.setAttribute('aria-pressed','true');
+const readinessCollapse=el('button','논문 전체','secondary');readinessCollapse.type='button';
+const readinessFit=el('button','지도 맞추기','secondary');readinessFit.type='button';
 const readinessGenerate=el('button','논문 전체 흐름 분석','primary');readinessGenerate.type='button';readinessGenerate.id='readiness-generate';
-readinessControls.append(readinessOverlay,readinessCollapse,readinessFit,readinessGenerate);
+readinessControls.append(readinessOverlay,readinessCollapse,readinessFit);
+readinessAnalysis.append(readinessNotice,readinessGenerate);
+const readinessBreadcrumb=el('p','논문 전체','readiness-breadcrumb');readinessBreadcrumb.id='readiness-breadcrumb';
 const readinessLegend=el('div',undefined,'readiness-legend');
-const readinessLabels={covered:'설명 확인',partial:'일부 설명',unconfirmed:'검토 후보로 설명 미확인',pending:'미검토',failed:'분석 실패'};
-for(const [status,label] of Object.entries(readinessLabels)){
-  const item=el('span'),mark=el('i');mark.dataset.status=status;item.append(mark,document.createTextNode(label));readinessLegend.append(item);
+const readinessLabels={covered:'설명 확인',partial:'일부 설명',unconfirmed:'검토 후보로 설명 미확인',pending:'미검토',failed:'분석 실패·보류'};
+for(const [status,label] of Object.entries({paper:'논문이 다루는 내용',...readinessLabels})){
+  const item=el('span'),mark=el('i');item.dataset.status=status;mark.dataset.status=status;item.append(mark,document.createTextNode(label));readinessLegend.append(item);
 }
 const readinessBody=el('div',undefined,'readiness-body');
 const readinessCanvas=el('div',undefined,'readiness-canvas');readinessCanvas.id='readiness-graph';readinessCanvas.setAttribute('role','img');readinessCanvas.setAttribute('aria-label','논문 전체의 내용과 교과서 설명 범위 지도');
+const readinessTooltip=el('div',undefined,'readiness-tooltip');readinessTooltip.hidden=true;readinessTooltip.setAttribute('role','tooltip');readinessCanvas.append(readinessTooltip);
 const readinessDetail=el('section',undefined,'readiness-detail');readinessDetail.id='readiness-detail';readinessDetail.setAttribute('aria-live','polite');
 readinessBody.append(readinessCanvas,readinessDetail);
 const readinessList=el('details',undefined,'readiness-accessible-list');readinessList.append(el('summary','전체 내용을 목록으로 탐색'));
 const readinessListBody=el('div');readinessList.append(readinessListBody);
-const readinessFoot=el('p','부분 채움은 설명 비율이 아닌 상태 표시입니다. 회색 연결은 배경 설명 미검토이며, 점선의 원문 순서는 인과·학습 순서를 뜻하지 않습니다.','readiness-foot');
-readinessScreen.append(readinessHeading,readinessNotice,readinessControls,readinessLegend,readinessBody,readinessList,readinessFoot);eventScreen.before(readinessScreen);
+const readinessFoot=el('p','붉은 경계는 논문이 다루는 내용, 파란 표시는 교과서가 설명하는 조각입니다. 붉은 테두리가 남은 파란 점은 일부 구절만 설명됩니다. 번호는 원문 순서이며, 영역의 면적·거리와 연결 수는 준비도 점수가 아닙니다.','readiness-foot');
+readinessScreen.append(readinessHeading,readinessLead,readinessControls,readinessLegend,readinessBreadcrumb,readinessBody,readinessList,readinessFoot,readinessAnalysis);eventScreen.before(readinessScreen);
 
 function showReadiness(active){
   readinessUI.active=active;readinessScreen.hidden=!active;
@@ -57,7 +62,7 @@ async function loadReadiness(){
   if(!state.run)return;
   clearTimeout(readinessUI.poll);const run=state.run,request=++readinessUI.request;
   if(readinessUI.run!==run){
-    readinessUI.run=run;readinessUI.value=null;readinessUI.selected=null;readinessUI.expanded=new Set();
+    readinessUI.run=run;readinessUI.value=null;readinessUI.selected=null;readinessUI.expanded=new Set();readinessUI.focus=null;
     readinessUI.cy?.destroy();readinessUI.cy=null;readinessDetail.replaceChildren();
   }
   readinessNotice.textContent='논문 전체의 분석 범위를 확인하고 있습니다…';
@@ -98,89 +103,101 @@ function readinessSupportLabel(item){
   return readinessLabels[item.coverage_status];
 }
 function readinessElements(){
-  const v=readinessUI.value,paragraphs=new Map(v.paragraphs.map(p=>[p.id,p])),visible=new Map(),nodes=[],edges=[];
-  for(const section of v.sections){
-    if(readinessUI.expanded.has(section.id)){
-      for(const id of section.paragraph_ids){const p=paragraphs.get(id);visible.set(id,id);nodes.push({data:{id,label:p.title,status:p.coverage_status,kind:'paragraph',section:section.title,caption:`문단 ${p.order+1} · ${readinessSupportLabel(p)}`}});}
-    }else{
-      nodes.push({data:{id:section.id,label:section.title,status:section.coverage_status,kind:'section',caption:`${section.paragraph_ids.length}문단 · ${readinessSupportLabel(section)}`}});
-      for(const id of section.paragraph_ids)visible.set(id,section.id);
-    }
-  }
-  const groups=new Map();
-  for(const relation of v.relations){
-    const source=visible.get(relation.source),target=visible.get(relation.target);if(!source||!target||source===target)continue;
-    // Keep separate reviewed relations: aggregation must not transfer blue from one
-    // relation to another sharing the same pair of collapsed section nodes.
-    const status=relation.coverage.status,key=[source,target,relation.type,status].join('|');
-    if(!groups.has(key))groups.set(key,{source,target,type:relation.type,label:relation.label,status,members:[]});
-    groups.get(key).members.push(relation.id);
-  }
-  let i=0;for(const group of groups.values())edges.push({data:{...group,id:'readiness-edge-'+i++,kind:'relation',label:group.label+(group.members.length>1?` (${group.members.length})`:'')}});
-  const ids=nodes.map(n=>n.data.id);
-  for(let j=1;j<ids.length;j++)edges.push({data:{id:'readiness-order-'+j,source:ids[j-1],target:ids[j],kind:'order',status:'pending',label:'원문 순서'}});
-  nodes.forEach((node,index)=>{
-    node.data.order=index;
-    const title=node.data.label;
-    node.data.display_title=title.length>70?title.slice(0,69)+'…':title;
-    node.data.height=Math.max(96,Math.ceil(node.data.display_title.length/13)*21+38);
-  });
-  return [...nodes,...edges];
+  const columns=readinessUI.focus?(readinessCanvas.clientWidth>620?2:1):(readinessCanvas.clientWidth>850?3:readinessCanvas.clientWidth>550?2:1);
+  readinessUI.map=GraphAnchorReadinessMap.build(readinessUI.value,{focus:readinessUI.focus,columns,dagre:window.dagre});
+  return readinessUI.map.elements;
 }
 
 function paintReadiness(){
   const cy=readinessUI.cy;if(!cy)return;
   cy.batch(()=>{
-    cy.nodes().forEach(node=>{
-      const status=readinessUI.overlay?node.data('status'):'pending';
-      node.style({'background-color':readinessColor(status),'border-style':status==='pending'?'dashed':'solid',
-        'border-color':status==='failed'?'#b65b54':'#aebdc6','pie-size':'100%',
-        'pie-1-background-color':'#c4e3f8','pie-1-background-size':status==='partial'?50:0});
+    cy.nodes().filter(n=>['knowledge','placeholder'].includes(n.data('kind'))).forEach(node=>{
+      const status=node.data('status'),shown=readinessUI.overlay&&['covered','partial'].includes(status);
+      const gray=['pending','failed'].includes(status),partial=shown&&status==='partial';
+      node.style({'background-color':shown?'#388cca':gray?'#e4e9ed':'#fff9f6',
+        'border-color':partial?'#b96559':shown?'#2678b1':gray?'#8799a4':'#ce8c7f',
+        'border-width':partial?2.5:1.3,'border-style':gray||partial?'dashed':'solid',
+        color:gray?'#536873':'#214d6b'});
     });
     cy.edges().forEach(edge=>{
-      const status=readinessUI.overlay?edge.data('status'):'pending',order=edge.data('kind')==='order';
-      const color=status==='covered'||status==='partial'?'#347fae':status==='unconfirmed'?'#b48340':'#aeb9c1';
-      edge.style({'line-color':color,'target-arrow-color':color,'line-style':order||status==='partial'?'dashed':'solid',
-        'curve-style':order?'bezier':'unbundled-bezier',
-        'control-point-distances':Math.abs(edge.source().position('x')-edge.target().position('x'))>400?-130:-55,
-        'control-point-weights':.5,
-        opacity:order?.38:1,'target-arrow-shape':order?'none':'triangle',width:order?1:1.8,
-        label:order?'':'data(label)'});
+      const status=readinessUI.overlay?edge.data('status'):'pending';
+      const blue=['covered','partial'].includes(status),color=blue?'#287eb5':status==='unconfirmed'?'#ad8c64':'#91a0a8';
+      edge.style({'line-color':color,'target-arrow-color':color,'line-style':status==='partial'?'dashed':'solid',opacity:blue?.9:.58});
     });
   });
   readinessOverlay.setAttribute('aria-pressed',String(readinessUI.overlay));
-  readinessLegend.hidden=!readinessUI.overlay;
+  readinessLegend.dataset.overlay=String(readinessUI.overlay);
+}
+
+function fitReadiness(){
+  const cy=readinessUI.cy;if(!cy)return;cy.resize();cy.fit(undefined,28);
+  if(cy.zoom()>1.05){cy.zoom(1.05);cy.center();}
+  if(cy.zoom()<.72){
+    cy.zoom(.72);const first=cy.nodes('[kind="section"],[kind="paragraph"]').first();
+    if(first.length)cy.pan({x:readinessCanvas.clientWidth/2-first.position('x')*.72,y:130-first.position('y')*.72});
+  }
 }
 
 function drawReadiness(){
   if(!readinessUI.value||!readinessUI.active)return;
-  const elements=readinessElements(),columns=Math.max(1,Math.min(3,Math.floor(Math.max(260,readinessCanvas.clientWidth-40)/270))),signature=JSON.stringify([elements,columns]);
+  if(readinessUI.focus&&!readinessUI.value.sections.some(s=>s.id===readinessUI.focus))readinessUI.focus=null;
+  const elements=readinessElements(),signature=JSON.stringify(elements);
+  const section=readinessUI.value.sections.find(s=>s.id===readinessUI.focus);
+  readinessBreadcrumb.textContent=section?'논문 전체  /  '+section.title+'  /  지식 조각 선택':'논문 전체  /  내용 묶음 선택';
+  readinessCollapse.disabled=!readinessUI.focus;
   if(readinessUI.cy&&readinessUI.signature===signature){paintReadiness();return;}
   readinessUI.signature=signature;readinessUI.cy?.destroy();
-  const cy=cytoscape({container:readinessCanvas,elements,layout:{name:'preset'},minZoom:.15,maxZoom:2.5,userZoomingEnabled:false,
-    style:[{selector:'node',style:{shape:'round-rectangle',width:210,height:'data(height)',label:n=>n.data('display_title')+'\n'+n.data('caption'),
-      color:'#243b48','font-size':15,'font-family':'Segoe UI, Malgun Gothic, sans-serif','text-wrap':'wrap','text-max-width':188,
-      'text-valign':'center','text-halign':'center','border-width':1,'overlay-opacity':0}},
-      {selector:'edge',style:{'curve-style':'bezier','control-point-step-size':32,'font-size':12,color:'#506573',
-        'text-background-color':'#fafcfb','text-background-opacity':.95,'text-background-padding':3,'arrow-scale':.8}},
-      {selector:':selected',style:{'border-color':'#244b61','border-width':3}},
-      {selector:'edge:selected',style:{width:3}}]});
+  readinessCanvas.style.height=Math.min(880,Math.max(innerWidth<700?480:520,readinessUI.map.height*.95))+'px';
+  const cy=cytoscape({container:readinessCanvas,elements,layout:{name:'preset'},minZoom:.2,maxZoom:3,userZoomingEnabled:false,
+    autoungrabify:true,style:[
+      {selector:'node',style:{'font-family':'Segoe UI, Malgun Gothic, sans-serif','overlay-opacity':0}},
+      {selector:'node[kind="paper"]',style:{shape:'round-rectangle','background-color':'#fff6f2','background-opacity':.35,
+        'border-color':'#b7aaa6','border-style':'dashed','border-width':1.4,padding:30,label:'data(label)',
+        'text-valign':'top','text-halign':'left','text-margin-y':-8,'font-size':15,'font-weight':600,color:'#65514a'}},
+      {selector:'node[kind="section"],node[kind="paragraph"]',style:{shape:'round-rectangle','background-color':'#fce9e3','background-opacity':.55,
+        'border-color':'#d59889','border-width':1.25,padding:10,label:'data(display_title)',color:'#51423e',
+        'text-wrap':'wrap','text-max-width':238,'font-size':14,'font-weight':600,'text-valign':'top','text-halign':'center','text-margin-y':49,
+        'compound-sizing-wrt-labels':'exclude'}},
+      {selector:'node[kind="layout"]',style:{width:1,height:1,opacity:0,label:'',events:'no'}},
+      {selector:'node[kind="knowledge"],node[kind="placeholder"]',style:{shape:'ellipse',width:'data(size)',height:'data(size)',label:'',
+        'font-size':12,'text-wrap':'wrap','text-max-width':130,'text-valign':'bottom','text-margin-y':8}},
+      {selector:'node[kind="placeholder"]',style:{shape:'diamond',label:'?','font-size':11,'text-valign':'center','text-margin-y':0}},
+      {selector:'node[kind="knowledge"]:selected',style:{label:'data(label)','border-color':'#167969','border-width':3,'z-index':20}},
+      {selector:'edge',style:{'curve-style':'bezier','control-point-step-size':30,'target-arrow-shape':'triangle','arrow-scale':.7,
+        width:1.35,label:'data(label)','font-size':11,color:'#5e6e77','text-background-color':'#fffaf7',
+        'text-background-opacity':.94,'text-background-padding':3,'text-rotation':'autorotate'}},
+      {selector:'edge:selected',style:{width:2.7,opacity:1,'z-index':30}}
+    ]});
   readinessUI.cy=cy;
-  // Wrap the source order instead of shrinking a long paper to illegible text.
-  // Distances encode neither difficulty nor prerequisite strength.
-  const all=[...cy.nodes()];
-  const cellHeight=Math.max(96,...all.map(n=>n.data('height')))+72;
-  readinessCanvas.style.height=Math.min(1000,Math.max(innerWidth<700?420:460,Math.ceil(all.length/columns)*cellHeight+60))+'px';
-  all.forEach((node,index)=>{const row=Math.floor(index/columns),column=index%columns;node.position({x:135+(row%2?columns-1-column:column)*290,y:40+cellHeight/2+row*cellHeight});});
-  cy.on('tap','node',event=>selectReadiness(event.target.data('kind'),event.target.id()));
-  cy.on('tap','edge[kind="relation"]',event=>{
-    readinessUI.selected={kind:'relation',ids:event.target.data('members')};renderReadinessDetail();
+  cy.on('tap','node',event=>{
+    const node=event.target,kind=node.data('kind');
+    if(kind==='section'||kind==='paragraph')selectReadiness(kind,node.data('sourceId'));
+    else if(kind==='knowledge')selectReadiness('knowledge',node.data('unitId'));
+    else if(kind==='placeholder')selectReadiness('paragraph',node.data('paragraphId'));
   });
-  readinessCanvas.onwheel=event=>{event.preventDefault();if(event.ctrlKey){const box=readinessCanvas.getBoundingClientRect();cy.zoom({level:Math.max(.15,Math.min(2.5,cy.zoom()*Math.exp(-event.deltaY*.008))),renderedPosition:{x:event.clientX-box.left,y:event.clientY-box.top}});}else cy.panBy({x:-event.deltaX,y:-event.deltaY});};
-  paintReadiness();requestAnimationFrame(()=>{cy.resize();cy.fit(undefined,35);if(cy.zoom()>1.1){cy.zoom(1.1);cy.center();}else if(cy.zoom()<.7){cy.zoom(.7);cy.center(cy.nodes().first());}});
+  cy.on('tap','edge',event=>{readinessUI.selected={kind:'relation',ids:event.target.data('members')};renderReadinessDetail();});
+  cy.on('mouseover','node[kind="knowledge"],node[kind="placeholder"]',event=>{
+    const node=event.target,p=node.renderedPosition();readinessTooltip.textContent=(node.data('label')||'원문 문단')+' · '+readinessLabels[node.data('status')];
+    readinessTooltip.style.left=Math.max(8,Math.min(readinessCanvas.clientWidth-210,p.x+12))+'px';
+    readinessTooltip.style.top=Math.max(8,p.y-40)+'px';readinessTooltip.hidden=false;
+  });
+  cy.on('mouseout pan zoom',()=>{readinessTooltip.hidden=true;});
+  readinessCanvas.onwheel=event=>{
+    event.preventDefault();if(event.ctrlKey){const box=readinessCanvas.getBoundingClientRect();cy.zoom({level:Math.max(.2,Math.min(3,cy.zoom()*Math.exp(-event.deltaY*.006))),renderedPosition:{x:event.clientX-box.left,y:event.clientY-box.top}});}
+    else cy.panBy({x:-event.deltaX,y:-event.deltaY});
+  };
+  paintReadiness();requestAnimationFrame(fitReadiness);
 }
 
-function selectReadiness(kind,id){readinessUI.selected={kind,id};renderReadinessDetail();}
+function selectReadiness(kind,id){
+  const value=readinessUI.value;
+  if(kind==='section')readinessUI.focus=id;
+  else if(kind==='paragraph')readinessUI.focus=value.paragraphs.find(p=>p.id===id)?.section_id||null;
+  else if(kind==='knowledge')readinessUI.focus=value.paragraphs.find(p=>p.knowledge_ids.includes(id))?.section_id||null;
+  readinessUI.selected={kind,id};drawReadiness();
+  if(kind==='knowledge'){readinessUI.cy?.nodes().unselect();readinessUI.cy?.getElementById('knowledge:'+id).select();}
+  renderReadinessDetail();
+}
 function readinessSourceLink(source,page,label){
   const link=el('a',label||'원문 PDF 열기','readiness-source-link');
   const p=Number.isInteger(Number(page))&&Number(page)>0?Number(page):1;
@@ -271,9 +288,13 @@ function renderReadinessDetail(){
   }else if(selection.kind==='section'){
     const section=v.sections.find(s=>s.id===selection.id);if(!section)return;
     readinessDetail.append(el('h3',section.title),el('small',section.source_title),el('p',section.summary||'이 절의 모든 문단을 포함합니다. 내용을 선택해 설명 범위를 확인하세요.'));
-    const expand=el('button',readinessUI.expanded.has(section.id)?'이 절 접기':'문단으로 펼치기','secondary');expand.type='button';
-    expand.onclick=()=>{if(readinessUI.expanded.has(section.id))readinessUI.expanded.delete(section.id);else readinessUI.expanded.add(section.id);drawReadiness();renderReadinessDetail();};readinessDetail.append(expand);
+    const expand=el('button',readinessUI.focus===section.id?'논문 전체로 돌아가기':'이 영역 자세히 보기','secondary');expand.type='button';
+    expand.onclick=()=>{if(readinessUI.focus===section.id){readinessUI.focus=null;drawReadiness();renderReadinessDetail();}else selectReadiness('section',section.id);};readinessDetail.append(expand);
     for(const id of section.paragraph_ids){const p=v.paragraphs.find(p=>p.id===id),button=el('button',`${p.title} · ${readinessSupportLabel(p)}`,'readiness-paragraph-choice');button.type='button';button.onclick=()=>selectReadiness('paragraph',p.id);readinessDetail.append(button);}
+  }else if(selection.kind==='knowledge'){
+    const unit=v.knowledge.find(u=>u.id===selection.id),p=v.paragraphs.find(p=>p.knowledge_ids.includes(selection.id));if(!unit||!p)return;
+    const back=el('button','이 문단 전체 보기','secondary');back.type='button';back.onclick=()=>selectReadiness('paragraph',p.id);
+    readinessDetail.append(el('h3',p.title),back,renderReadinessUnit(unit));
   }else{
     const p=v.paragraphs.find(p=>p.id===selection.id);if(!p)return;
     const back=el('button','절 전체로 돌아가기','secondary');back.type='button';back.onclick=()=>selectReadiness('section',p.section_id);readinessDetail.append(back,renderReadinessParagraph(p));
@@ -287,8 +308,8 @@ function renderReadinessList(){
   }
 }
 readinessOverlay.onclick=()=>{readinessUI.overlay=!readinessUI.overlay;paintReadiness();};
-readinessCollapse.onclick=()=>{readinessUI.expanded.clear();drawReadiness();};
-readinessFit.onclick=()=>{readinessUI.cy?.resize();readinessUI.cy?.fit(undefined,35);};
+readinessCollapse.onclick=()=>{readinessUI.focus=null;readinessUI.expanded.clear();drawReadiness();readinessUI.selected=readinessUI.value.sections[0]?{kind:'section',id:readinessUI.value.sections[0].id}:null;renderReadinessDetail();};
+readinessFit.onclick=fitReadiness;
 readinessGenerate.onclick=async()=>{
   const run=state.run;readinessGenerate.disabled=true;
   try{await api(`/api/runs/${run}/paper-readiness`,{method:'POST'});if(run===state.run&&readinessUI.active)await loadReadiness();}

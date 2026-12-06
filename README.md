@@ -13,6 +13,18 @@ Explore how textbook background explains a research paper—and where that expla
 
 지식 조각 분석은 내부 방법입니다. 단어가 같다는 이유만으로 설명 관계를 만들거나, 연결 개수를 학생의 준비도 점수로 환산하지 않습니다.
 
+## Reading map
+
+![가상 데이터로 표시한 논문 전체 지도](docs/assets/reading-map-synthetic.png)
+
+위 화면은 상태 구분을 보여주기 위한 **가상 데이터**이며 실제 논문 분석 성과가 아닙니다.
+
+1. 붉은 내용 영역에서 논문 전체 흐름과 파란 지식 조각의 위치를 확인합니다.
+2. 영역을 선택하면 문단별 지도로 확대되고, 조각을 선택하면 설명된 구절과 남은 부분을 확인합니다.
+3. 교과서 근거·목차·PDF로 이동해 읽기 전에 복습할 배경을 살펴봅니다.
+
+파란 점의 붉은 테두리는 **일부 구절만 설명됨**을 뜻합니다. 회색은 미검토·실패 상태로, 지식 부족으로 판정하지 않습니다. 영역 면적·점 개수·거리를 개인 준비도 백분율로 환산하지 않습니다. [시각화의 의미와 한계](docs/reading-map.md)를 참고하세요.
+
 ## Quick start
 
 Python 3.11을 기준으로 설치합니다. Python 3.10은 기존 실험 환경 재현용으로 지원합니다. Node.js나 프런트엔드 빌드 단계는 필요하지 않습니다.
@@ -86,6 +98,7 @@ Test-Enhanced Learning, Cas9, 학습 후 카페인과 기억 연구를 실제 �
 | --- | --- |
 | [Getting started](docs/getting-started.md) | 설치, 실행, 결과 열기, 문제 해결 |
 | [Configuration](docs/configuration.md) | 모델 연결, 자격증명, 저장 위치 |
+| [Reading map](docs/reading-map.md) | 색·영역·관계·확대와 검증 한계 |
 | [Architecture](docs/architecture.md) | 분석·API·화면의 연결 |
 | [Development](docs/development.md) | 테스트와 변경 절차 |
 | [Demo cases](docs/demo-cases.md) | 실제 사례와 평가 한계 |

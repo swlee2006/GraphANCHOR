@@ -104,7 +104,7 @@ class ReadinessApiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, TestClient(create_app(tmp)) as client:
             page = client.get("/kg")
             self.assertIn("/assets/paper-readiness.js", page.text)
-            for name in ("paper-readiness.js", "paper-readiness.css"):
+            for name in ("paper-readiness-map.js", "paper-readiness.js", "paper-readiness.css"):
                 self.assertEqual(client.get("/assets/" + name).status_code, 200)
 
 

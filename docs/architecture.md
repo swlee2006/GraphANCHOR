@@ -13,13 +13,13 @@
 | 교과서 배경 | `scripts/shared_textbook_background.py`, `scripts/run_textbook_requirement_retrieval.py` | 배경 요구 공유, 후보 검색, 중복 D 감소, 설명 범위 E 검토 |
 | 전체 흐름 | `scripts/document_flow.py` | 문단 내용 정리, 연속 내용 묶음, 문단 관계와 별도 배경 검토 |
 | 읽기 모델 | `scripts/paper_readiness.py` | 출처와 저장 revision에 맞는 보수적 화면 데이터 생성 |
-| 프런트엔드 | `web/demo/paper-readiness.js`, `web/demo/paper-readiness.css` | 전체 지도, 펼치기, 근거 구절과 원문 연결 |
+| 프런트엔드 | `web/demo/paper-readiness-map.js`, `web/demo/paper-readiness.js`, `web/demo/paper-readiness.css` | 전체 지도, 펼치기, 근거 구절과 원문 연결 |
 
 ## Data contract
 
 추출의 기본 단위는 인식된 초록·본문 문단입니다. 한 문단에서 여러 지식 조각을 추출하며, 역할·조건과 원문 구간을 연결합니다. 지식 조각은 문장 요약이나 개념 키워드와 동일하지 않습니다.
 
-색은 검토된 교과서 설명에 근거합니다. 용어 정의만 연결됐을 때는 이를 명시합니다. 부분 채움은 설명 비율이 아니며, 새 연구 결과는 자동으로 읽기 전 지식 부족이 되지 않습니다. 노드 간 거리는 난이도나 선행학습 거리를 나타내지 않습니다.
+색은 검토된 교과서 설명에 근거합니다. 용어 정의만 연결됐을 때는 이를 명시합니다. 부분 설명은 파란 점과 붉은 테두리로 표시하며 설명 비율로 채우지 않습니다. 새 연구 결과는 자동으로 읽기 전 지식 부족이 되지 않습니다. 노드 간 거리는 난이도나 선행학습 거리를 나타내지 않습니다.
 
 | 상태 | 해석 |
 | --- | --- |
@@ -48,3 +48,5 @@ GraphANCHOR/
   outputs/              # 로컬 실행 시 생성, Git 제외
   data/                 # 로컬 자료, Git 제외
 ```
+
+전체 지도와 문단별 지도의 표시 규칙은 [Reading map](reading-map.md)에 있습니다. `paper-readiness-map.js`는 저장된 문단·지식·관계를 순수한 표시 요소로 투영하며 검색이나 모델 분석을 하지 않습니다.
