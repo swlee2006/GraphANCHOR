@@ -47,7 +47,7 @@ class ConnectionTests(unittest.TestCase):
         vault=Vault()
         with TemporaryDirectory() as temp:
             path=Path(temp)/"config.json"
-            with patch.object(connection,"CONFIG",path),patch.object(connection.sys.stdin,"isatty",return_value=True),patch("builtins.input",side_effect=["https://school.example/api",""]),patch.object(connection.getpass,"getpass",return_value=key),patch.object(connection,"vault",return_value=vault),patch.object(connection,"make_client",return_value=Client()):
+            with patch.object(connection,"CONFIG",path),patch.object(connection.sys.stdin,"isatty",return_value=True),patch.object(connection,"storage_name",return_value="test credential store"),patch("builtins.input",side_effect=["https://school.example/api",""]),patch.object(connection.getpass,"getpass",return_value=key),patch.object(connection,"vault",return_value=vault),patch.object(connection,"make_client",return_value=Client()):
                 output=io.StringIO()
                 with contextlib.redirect_stdout(output):connection.configure()
             self.assertNotIn(key,path.read_text())
