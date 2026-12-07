@@ -100,7 +100,7 @@ class ReadinessApiTests(unittest.TestCase):
                 with self.assertRaises(ValueError):pipeline(args)
                 analyze.assert_not_called()
 
-    def test_frontend_includes_the_default_readiness_view(self):
+    def test_frontend_includes_integrated_support_assets(self):
         with tempfile.TemporaryDirectory() as tmp, TestClient(create_app(tmp)) as client:
             page = client.get("/kg")
             self.assertIn("/assets/paper-readiness.js", page.text)

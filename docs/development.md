@@ -22,7 +22,7 @@ python -m pip install -r requirements-dev.txt
 python tests/verify_paper_readiness_browser.py --url "http://127.0.0.1:8765/kg?run=YOUR_LOCAL_RUN_ID" --chrome "/path/to/your/chrome"
 ```
 
-이 스크립트는 읽기 지도 API 응답을 명시적 가상 데이터로 대체해 UI 제어를 확인합니다. 실제 문서 분석이나 학습 효과 평가가 아닙니다. `--chrome`에는 본인의 Chrome 실행 파일 경로를 지정합니다.
+이 스크립트는 명제 지도와 설명 범위 API 응답을 명시적 가상 데이터로 대체해 문장 호버·클릭·확대, 공유 개념의 색 전파 방지와 모바일 표시를 확인합니다. 실제 문서 분석이나 학습 효과 평가가 아닙니다. `--chrome`에는 본인의 Chrome 실행 파일 경로를 지정합니다.
 
 `scripts/inspect_readiness_real_cases.py`는 준비된 실제 사례의 저장 결과에서 원문·목차 이동을 확인하는 별도 도구입니다. 필요한 로컬 입력과 실행 폴더가 있어야 합니다. 프로그램이 특정 ID를 알고 선택하므로 초보 사용자의 발견 가능성을 측정한 실험으로 보고하지 않습니다.
 
