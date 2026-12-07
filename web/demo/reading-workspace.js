@@ -395,7 +395,7 @@ function readingCoreOrderEdges(value){
 }
 
 function readingLayoutKey(cy,value){
-  return [state.run,value.claims.map(c=>c.proposition_id).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
+  return ['cluster-components-v3',state.run,value.claims.map(c=>c.proposition_id).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
 }
 function arrangeReadingSources(cy,value){
   eventUI.readingScene=null;
@@ -403,7 +403,10 @@ function arrangeReadingSources(cy,value){
   let paper=cy.nodes().filter(n=>coreIds.has(n.id()));paper=paper.union(paper.connectedEdges('[kind="argument"]').connectedNodes());
   if(!paper.length)return;
   const key=readingLayoutKey(cy,value);
-  if(eventUI.localLayout?.key!==key)eventUI.localLayout={key,core:Object.fromEntries(paper.map(n=>[n.id(),{...n.position()}])),background:new Map()};
+  if(eventUI.localLayout?.key!==key){
+    eventUI.clusterPacking=GraphAnchorReadingOverlay.packClusters(cy,value.claims);
+    eventUI.localLayout={key,core:Object.fromEntries(paper.map(n=>[n.id(),{...n.position()}])),background:new Map()};
+  }
   const cache=eventUI.localLayout;
   paper.forEach(n=>{if(cache.core[n.id()])n.position(cache.core[n.id()]);});
   const background=cy.nodes().difference(paper),occupied=paper.map(n=>n.boundingBox({includeLabels:true}));
@@ -495,7 +498,7 @@ function installClaimHighlights(cy,value){
     eventUI.claimAreaRegions=[];
     if(!claimAreaInput.checked){handles?.end();return;}
     if(typeof GraphAnchorReadingOverlay!=='undefined'){
-      const pad=16,all=[];
+      const pad=Math.min(16,4+12*cy.zoom()),all=[];
       for(const claim of value.claims){
         const group=readingEventGroup(cy,claim.member_event_ids).nodes();if(!group.length)continue;
         const points=GraphAnchorReadingOverlay.hull(group.map(n=>{const b=n.renderedBoundingBox({includeLabels:true});return [
@@ -506,7 +509,7 @@ function installClaimHighlights(cy,value){
         const box=group.renderedBoundingBox({includeLabels:true});
         context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#965260';
         context.fillText(String(claim.number).padStart(2,'0'),box.x1-5,box.y1-6);
-        eventUI.claimAreaRegions.push({claim:claim.event_id,points,area:box.w*box.h});
+        eventUI.claimAreaRegions.push({claim:claim.event_id,points,nodeIds:group.map(n=>n.id()),area:box.w*box.h});
       }
       if(all.length){
         const outer=GraphAnchorReadingOverlay.hull(all.flatMap(p=>[{x:p.x-16,y:p.y-16},{x:p.x+16,y:p.y+16}]));

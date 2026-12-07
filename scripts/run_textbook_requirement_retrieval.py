@@ -17,6 +17,7 @@ from textbook_requirement_retrieval import VERSION,QUERY_SYSTEM,build_index,retr
 
 ROOT=Path(__file__).resolve().parents[1]
 RUN_VERSION="requirement_textbook_sparse_v3"
+from textbook_requirement_retrieval import RETRIEVAL_POLICY
 
 
 def find_catalog(run):
@@ -118,7 +119,7 @@ def execute(run,budget=None,limit=0,target=None,wide=True,verification_requests=
     elif wide:
         from textbook_foundations import POLICY
     resolved=[dict(id=g['target']['id'],categories=[n['category'] for n in g['requirements']]) for g in plan['goals']]
-    request_scope=dict(version="adaptive_requirements_v5",candidate_selection_policy="need_query_type_RRF_all_available_textbook_D_v2",source=base_signature,paragraph_budget=budget or 0,core_limit=limit,target=target or "",resolved_goals=resolved)
+    request_scope=dict(retrieval_policy=RETRIEVAL_POLICY,version="adaptive_requirements_v5",candidate_selection_policy="need_query_type_RRF_all_available_textbook_D_v2",source=base_signature,paragraph_budget=budget or 0,core_limit=limit,target=target or "",resolved_goals=resolved)
     if wide:request_scope.update(version=POLICY,verification_requests=verification_requests)
     if document_plan is not None:request_scope.update(document_shared_queries=fingerprint(document_queries),paragraph_token_budget=paragraph_token_budget,defer_review=defer_review,D_prompt_budget=D_prompt_budget,requirement_priorities=requirement_priorities,document_budget_policy='unique_abstract_terms_before_token_cut_v1',priority_context=priority_context)
     folder=analysis/"textbook_requirement_retrieval"/("adaptive_v5_"+fingerprint(request_scope)[:18])
@@ -171,7 +172,7 @@ def execute(run,budget=None,limit=0,target=None,wide=True,verification_requests=
             scope=path.parent/'request_scope.json'
             if not scope.exists():continue
             previous=json.loads(scope.read_text(encoding='utf-8'))
-            if previous.get('source')==base_signature and previous.get('document_shared_queries')==fingerprint(queries):
+            if previous.get('retrieval_policy')==RETRIEVAL_POLICY and previous.get('source')==base_signature and previous.get('document_shared_queries')==fingerprint(queries):
                 hits=json.loads(path.read_text(encoding='utf-8'))['requirements']
                 atomic_json(folder/'search_cache.json',dict(source=str(path),sha256=digest(path),model_results_reused=False));break
     if hits is None:hits=retrieve(database,queries,wide=wide)

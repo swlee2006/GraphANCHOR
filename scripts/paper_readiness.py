@@ -178,6 +178,19 @@ def coverage_for(unit, goal):
                 answers=[a for a in answers if a.get("unit", {}).get("source") == "base"])
 
 
+def retrieval_review_state(run):
+    for name in ['retrieval_refinement_v3','retrieval_refinement']:
+        path=Path(run)/'analysis'/name/'complete.json'
+        if not path.is_file():continue
+        summary=read(path);coverage=(summary.get('retrieval') or {}).get('coverage',{})
+        statuses=coverage.get('D_statuses',{});failed=sum(v for k,v in statuses.items() if k!='valid')
+        pending=len(summary.get('incomplete_supplement_targets',[]))
+        return dict(status='partial' if failed or pending or summary.get('E_validation_errors') else 'complete',
+                    failed_new_passages=failed,pending_extra_reviews=pending,
+                    policy='supplemental failures are uncertainty, not textbook absence')
+    return None
+
+
 def snapshot(run):
     from shared_textbook_background import read_report
     from document_flow import read_flow
@@ -225,7 +238,7 @@ def snapshot(run):
                  for e in flow.get("relations", [])]
     return dict(version=VERSION, status="complete" if flow_state == "complete" else "partial" if flow else "outline",
                 source_key=inv["source_key"], title=inv["title"], sections=sections, paragraphs=paragraphs,
-                knowledge=knowledge, relations=relations, flow_status=flow_state,
+                knowledge=knowledge, relations=relations, flow_status=flow_state,retrieval_review=retrieval_review_state(run),
                 analysis=dict(paragraphs=len(paragraphs), extraction=dict(Counter(p["extraction"] for p in paragraphs)),
                               summarized=len(summaries), knowledge_units=len(knowledge),
                               background_reviewed=sum(u["coverage"]["status"] not in {"pending", "failed"} for u in knowledge),

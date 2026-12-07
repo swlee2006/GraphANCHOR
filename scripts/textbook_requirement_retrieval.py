@@ -14,6 +14,7 @@ from retrieve_textbook_scope import clean_text, column_first_key
 from retrieve_textbook_by_index import key as term_key
 
 VERSION="requirement_textbook_sparse_v1"
+RETRIEVAL_POLICY="publisher_vocabulary_atomic_channels_v2"
 
 class ClosingConnection(sqlite3.Connection):
     def __exit__(self,*args):
@@ -132,6 +133,21 @@ def assemble_passages(database,rows):
     return output
 
 
+def vocabulary_anchors(con,text,limit=8):
+    """Ground short search atoms in publisher labels, including acronym aliases."""
+    normalized=' '+term_key(text)+' ';matches=[];seen=set()
+    for raw in con.execute("SELECT * FROM docs WHERE kind IN ('concept','glossary')"):
+        row=dict(raw,extra=json.loads(raw['extra']));label=row['heading']
+        aliases=[label,re.sub(r'\s*\([^)]*\)','',label)]
+        aliases.extend(re.findall(r'\(([A-Z][A-Za-z0-9-]{1,9})\)',label))
+        valid=[term_key(a) for a in aliases if term_key(a) and ' '+term_key(a)+' ' in normalized]
+        if not valid:continue
+        key=term_key(label)
+        if key in seen:continue
+        seen.add(key);matches.append((max(len(a.split()) for a in valid),row))
+    return [row for _,row in sorted(matches,key=lambda p:(-p[0],p[1]['kind']!='concept',p[1]['heading']))[:limit]]
+
+
 def retrieve(database,queries,wide=False):
     output=[]
     with connect(database) as con:
@@ -142,7 +158,9 @@ def retrieve(database,queries,wide=False):
             exact=lambda row:bool(term_key(row["heading"]) and " "+term_key(row["heading"])+" " in concept_text)
             concepts=search(con,text,"concept",20)
             concepts.sort(key=lambda row:(not exact(row),-len(term_key(row["heading"]).split()) if exact(row) else 0,row["distance"]))
-            concepts=concepts[:5]
+            anchored=vocabulary_anchors(con,' '.join(query['concepts'])+' '+query['query']) if wide else []
+            concepts=list({r['id']:r for r in anchored if r['kind']=='concept'}.values())+concepts
+            concepts=list({r['id']:r for r in concepts}.values())[:8 if wide else 5]
             pages={r["pdf_page"] for c in concepts for r in c["extra"].get("references",[]) if r.get("pdf_page")}
             ranges=[(r["page"],r["extra"]["end_page"]) for r in sections]
             rankings=[("global_body",search(con,text,"body",60))]
@@ -151,6 +169,8 @@ def retrieve(database,queries,wide=False):
             if concepts:
                 expanded=" ".join(c["text"] for c in concepts[:2])
                 rankings.append(("publisher_definition_expansion",search(con,expanded,"body",40)))
+            for i,anchor in enumerate(anchored):
+                rankings.append(('publisher_atom_'+str(i),search(con,anchor['heading'],'body',25)))
             global_hits=rankings[0][1]
             rankings.append(("index_pages_direct" if wide else "index_pages",referenced_passages(con,pages,text) if wide else [r for r in global_hits if r["page"] in pages]))
             if wide and pages:
@@ -163,6 +183,14 @@ def retrieve(database,queries,wide=False):
                     item=fused.setdefault(row["id"],dict(row,rrf=0,channels=[]))
                     item["rrf"]+=1/(60+rank);item["channels"].append(channel)
             ranked=sorted(fused.values(),key=lambda r:(-r["rrf"],r["id"]))
+            if anchored:
+                seeds=[r for channel,rows in rankings if channel.startswith('publisher_atom_') for r in rows[:1]]
+                chosen={};balanced=[]
+                for i in range(max(len(seeds),len(ranked))):
+                    for rows in (seeds,ranked):
+                        if i<len(rows) and rows[i]['id'] not in chosen:
+                            row=fused[rows[i]['id']];chosen[row['id']]=True;balanced.append(row)
+                ranked=balanced
             glossary_pool={r["id"]:r for r in search(con,text,"glossary",20)}
             for concept in query["concepts"]:
                 for row in search(con,concept,"glossary",8):glossary_pool.setdefault(row["id"],row)
@@ -170,7 +198,7 @@ def retrieve(database,queries,wide=False):
             output.append(dict(id=query["id"],query=query,candidates=ranked[:32 if wide else 16],glossary=glossaries,
                 concept_hits=[dict(label=c["extra"]["label"],references=c["extra"]["references"]) for c in concepts],
                 section_hits=[dict(title=r["text"],start=r["page"],end=r["extra"]["end_page"]) for r in sections],
-                diagnosis="retrieved_candidates_not_evidence_of_presence_or_absence"))
+                publisher_anchors=[r['heading'] for r in anchored],search_policy=RETRIEVAL_POLICY,diagnosis="retrieved_candidates_not_evidence_of_presence_or_absence"))
     return output
 
 

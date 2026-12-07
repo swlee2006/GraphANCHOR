@@ -40,3 +40,5 @@ python tests/verify_paper_readiness_browser.py --url "http://127.0.0.1:8765/kg?r
 ## CI
 
 GitHub Actions는 Python 3.10·3.11에서 설치와 공개 테스트를 실행하고 비밀정보 패턴을 검사합니다. API 키를 워크플로에 등록할 필요가 없습니다. 브라우저 실사례·유료 추론·실제 학생 평가는 CI 범위 밖입니다.
+
+저장된 실사례의 검색을 비교할 때는 원본을 다른 폴더로 복제하는 `scripts/refine_map_retrieval.py`를 사용합니다. `--source-root`와 별도의 `--output-root`가 필요하며 본인 모델 서버 연결이 있어야 합니다. `scripts/evaluate_reading_scenarios.py --before-url ... --after-url ...`는 문장의 실제 표시 텍스트로 선택해 이전/변경 화면, 근거 도달과 12개 확장 지도까지 기록합니다. 실제 학생의 수행 성공률로 보고하지 마세요.

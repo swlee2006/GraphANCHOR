@@ -35,9 +35,10 @@ function applyReadingSupport(){
     const span=el('span'),mark=el('b');mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
   }
   eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · 배경 검토 '+projection.reviewed+'/'+value.claims.length+'개'+(projection.pending?' · 미완료 '+projection.pending+'개: 파란색이 없다는 이유로 준비 부족을 판단하지 마세요.':' · 파란 구역은 확인된 설명이며, 구역의 크기는 설명 비율이 아닙니다.');
+  if(saved?.retrieval_review?.status==='partial')eventStatus.textContent+=' 추가 검색 근거 일부는 분석·검토가 끝나지 않았습니다.';
   const a=saved?.analysis;
   supportScopeText.textContent='영역은 현재 선정된 핵심 문장들의 명제 묶음입니다. 논문 전체 문장·그림·표를 빠짐없이 표시한 것은 아닙니다. 파란색은 확인된 교과서 설명이며 개인의 이해도를 측정하지 않습니다. 같은 개념을 공유해도 다른 명제의 설명으로 확대하지 않습니다. 면적·거리·색의 비율은 준비도 점수가 아닙니다.'+
-    (a?` 전체 인식 범위: ${a.paragraphs}문단, 지식 조각 ${a.knowledge_units}개. 추출 실패 ${a.extraction.failed}문단, 추출 미완료 ${a.extraction.pending}문단.`:' 교과서 검토 결과를 아직 불러오지 못해 설명 범위 판단을 보류합니다.');
+    (a?` 전체 인식 범위: ${a.paragraphs}문단, 지식 조각 ${a.knowledge_units}개. 추출 실패 ${a.extraction.failed||0}문단, 추출 미완료 ${a.extraction.pending||0}문단.`:' 교과서 검토 결과를 아직 불러오지 못해 설명 범위 판단을 보류합니다.');
 }
 function renderReadingSupport(){
   const claim=eventUI.result?.claims.find(c=>c.event_id===eventUI.focusClaim);

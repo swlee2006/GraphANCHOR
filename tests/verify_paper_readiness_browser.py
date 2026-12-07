@@ -45,6 +45,7 @@ def main():
         page.route('**/api/**',guard);page.goto(args.url);page.wait_for_function('readingSupport.value !== null')
         page.wait_for_function('eventUI.claimAreaRegions?.length===4')
         assert page.locator('#event-workspace').is_visible()
+        assert page.evaluate("(()=>{const r=eventUI.claimAreaRegions;return r.every((a,i)=>r.slice(0,i).every(b=>a.nodeIds.some(id=>b.nodeIds.includes(id))||!GraphAnchorReadingOverlay.intersects(a.points,b.points)));})()"), 'Unrelated proposition regions must not overlap'
         assert not page.locator('#readiness-workspace').count(), 'No parallel readiness screen'
         assert not page.locator('#readiness-tab').count(), 'No separate readiness tab'
         page.evaluate("document.getElementById('graph-title').textContent='[가상 예시] 통합 명제 지도';const caption=document.createElement('h2');caption.textContent='[가상 예시] 통합 명제 지도';eventScreen.prepend(caption)")

@@ -29,6 +29,19 @@ class SharedBackgroundTests(unittest.TestCase):
             audit['narrowed_supports'][0]['target_phrase']='invented content';path.write_text(json.dumps(audit))
             self.assertEqual(read_report(tmp,result)['goals'][0]['coverage']['covered'][0]['target_parts'],row['target_parts'])
 
+    def test_definition_scope_review_preserves_function_and_raw_report(self):
+        task=self.task();rows,errors=validate(self.answer(),[task]);self.assertFalse(errors)
+        row=rows['p']['covered'][0];row.update(function='defines_term',target_parts=[task['components'][0]])
+        result=dict(events=[],concepts=[]);report=report_for([task],rows,fingerprint(units_from_D(result)))
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)/'document_background';folder.mkdir();path=folder/'report.json';path.write_text(json.dumps(report))
+            audit=dict(report_fingerprint=fingerprint(report),narrowed_supports=[dict(support_fingerprint=fingerprint(dict(target_id='p',support=row)),target_phrase='delayed retention',explanation='Only this term is explained.')])
+            (folder/'source_review_exclusions.json').write_text(json.dumps(audit))
+            projected=read_report(tmp,result)['goals'][0]['coverage']['covered'][0]
+            self.assertEqual(projected['function'],'defines_term')
+            self.assertEqual(projected['target_parts'][0]['text'],'delayed retention')
+            self.assertEqual(json.loads(path.read_text()),report)
+
     def test_source_review_exclusion_is_bound_to_report_and_removes_explorer_answer(self):
         task=self.task();rows,errors=validate(self.answer(),[task]);self.assertFalse(errors)
         result=dict(events=[],concepts=[])

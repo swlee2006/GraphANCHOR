@@ -33,6 +33,66 @@ window.GraphAnchorReadingOverlay=(()=>{
     }
     return {edgeIds,nodeIds,wholeEvents,parts,claims,reviewed:claims.filter(c=>c.reviewed).length,pending:claims.filter(c=>!c.reviewed).length};
   }
+  function packClusters(cy,claims){
+    const groups=claims.map((c,i)=>{const events=cy.nodes().filter(n=>c.member_event_ids.includes(n.id()));
+      return {order:i,nodes:events.union(events.connectedEdges('[kind="argument"]').connectedNodes())};});
+    const components=[];
+    for(const group of groups){
+      const matches=components.filter(c=>c.nodes.intersection(group.nodes).length);
+      const merged={order:group.order,nodes:group.nodes};
+      for(const match of matches){merged.order=Math.min(merged.order,match.order);merged.nodes=merged.nodes.union(match.nodes);components.splice(components.indexOf(match),1);}
+      components.push(merged);
+    }
+    for(const component of components){
+      if(!window.dagre?.graphlib)continue;
+      const graph=new dagre.graphlib.Graph().setGraph({rankdir:'LR',nodesep:24,ranksep:26,marginx:10,marginy:10}).setDefaultEdgeLabel(()=>({}));
+      const offsets=new Map();component.nodes.forEach(n=>{const b=n.boundingBox({includeLabels:true});offsets.set(n.id(),{x:(b.x1+b.x2)/2-n.position('x'),y:(b.y1+b.y2)/2-n.position('y')});graph.setNode(n.id(),{width:b.w+16,height:b.h+16});});
+      component.nodes.connectedEdges('[kind="argument"]').forEach(e=>{if(graph.hasNode(e.source().id())&&graph.hasNode(e.target().id()))graph.setEdge(e.source().id(),e.target().id());});
+      dagre.layout(graph);component.nodes.forEach(n=>{const p=graph.node(n.id()),o=offsets.get(n.id());n.position({x:p.x-o.x,y:p.y-o.y});});
+    }
+    const membership=groups.map(g=>components.findIndex(c=>c.nodes.intersection(g.nodes).length));
+    // Within a connected component A may share with B and B with C while A and
+    // C share nothing. Separate those unrelated hulls too, retaining source IDs and edges.
+    let separationPasses=0;
+    for(;separationPasses<500;separationPasses++){
+      const boxes=groups.map(g=>g.nodes.boundingBox({includeLabels:true})),moves=new Map();let collisions=0;
+      for(let i=0;i<groups.length;i++)for(let j=0;j<i;j++){
+        if(membership[i]!==membership[j]||groups[i].nodes.intersection(groups[j].nodes).length)continue;
+        const a=boxes[i],b=boxes[j],dx=Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)+80,dy=Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1)+80;
+        if(dx<=0||dy<=0)continue;collisions++;
+        const axis=dx<dy*.75||(separationPasses>60&&Math.floor(separationPasses/30)%2===1)?'x':'y';
+        const low=axis==='x'?'x1':'y1',high=axis==='x'?'x2':'y2',distance=axis==='x'?dx:dy;
+        const direction=(a[low]+a[high])<(b[low]+b[high])?-1:(a[low]+a[high])>(b[low]+b[high])?1:i<j?-1:1;
+        for(const [group,sign] of [[groups[i],direction],[groups[j],-direction]])group.nodes.forEach(n=>{
+          const move=moves.get(n.id())||{x:0,y:0,count:0};move[axis]+=sign*(distance/2+1);move.count++;moves.set(n.id(),move);
+        });
+      }
+      if(!collisions)break;
+      cy.batch(()=>moves.forEach((m,id)=>{const n=cy.getElementById(id);n.position({x:n.position('x')+m.x/m.count,y:n.position('y')+m.y/m.count});}));
+    }
+    const parts=components.sort((a,b)=>a.order-b.order).map(c=>({...c,box:c.nodes.boundingBox({includeLabels:true})}));
+    if(parts.length<2)return {components:parts.length,separationPasses,policy:'shared_node_component_preserved'};
+    const gap=100,availableW=Math.max(300,cy.width()-70),availableH=Math.max(300,cy.height()-70);let best;
+    // Place connected groups as complete shapes: unrelated hulls cannot overlap.
+    for(let columns=1;columns<=Math.min(parts.length,4);columns++){
+      const slots=Array.from({length:columns},()=>({height:0,width:0,items:[]}));
+      for(const part of parts){const slot=slots.reduce((a,b)=>a.height<=b.height?a:b);slot.items.push({part,y:slot.height});slot.height+=part.box.h+gap;slot.width=Math.max(slot.width,part.box.w);}
+      const width=slots.reduce((s,c)=>s+c.width+gap,0)-gap,height=Math.max(...slots.map(c=>c.height))-gap;
+      const score=Math.min(availableW/Math.max(width,1),availableH/Math.max(height,1));
+      if(!best||score>best.score)best={slots,score,width,height};
+    }
+    let x=0;
+    cy.batch(()=>{for(const slot of best.slots){for(const {part,y} of slot.items){const dx=x-part.box.x1,dy=y-part.box.y1;part.nodes.forEach(n=>n.position({x:n.position('x')+dx,y:n.position('y')+dy}));}x+=slot.width+gap;}});
+    return {components:parts.length,separationPasses,policy:'pack_shared_node_components_with_hull_clearance',gap};
+  }
+  function intersects(a,b){
+    for(const polygon of [a,b])for(let i=0;i<polygon.length;i++){
+      const p=polygon[i],q=polygon[(i+1)%polygon.length],axis={x:-(q.y-p.y),y:q.x-p.x};
+      const aa=a.map(v=>v.x*axis.x+v.y*axis.y),bb=b.map(v=>v.x*axis.x+v.y*axis.y);
+      if(Math.max(...aa)<=Math.min(...bb)||Math.max(...bb)<=Math.min(...aa))return false;
+    }
+    return true;
+  }
   function hull(points){
     const sorted=[...points].sort((a,b)=>a.x-b.x||a.y-b.y);
     if(sorted.length<3)return sorted;
@@ -46,5 +106,5 @@ window.GraphAnchorReadingOverlay=(()=>{
     let start=mid(points[points.length-1],points[0]);context.beginPath();context.moveTo(start.x,start.y);
     points.forEach((p,i)=>{const end=mid(p,points[(i+1)%points.length]);context.quadraticCurveTo(p.x,p.y,end.x,end.y);});context.closePath();
   }
-  return Object.freeze({project,hull,outline});
+  return Object.freeze({project,hull,outline,packClusters,intersects});
 })();

@@ -80,6 +80,7 @@ def units_from_D(result):
 def rank_requirement_candidates(pool,query,category,search_intent=None,limit=3,answer_types=None):
     """Fuse lexical and type-compatible search channels; never assert explanation."""
     intent=search_intent or {}
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
     queries=list(dict.fromkeys(q.strip() for q in (query,intent.get("query",""),
         " ".join(intent.get("concepts",[]))) if q.strip()))
     if not pool or not queries:return []
@@ -87,6 +88,8 @@ def rank_requirement_candidates(pool,query,category,search_intent=None,limit=3,a
         f.get("defined_term","") for f in u["frames"])) for u in pool],include_context=False)
     totals=defaultdict(float);channels=defaultdict(list);lexical={}
     for channel,text in enumerate(queries):
+        text=' '.join(w for w in lexical_tokens(text) if w not in ENGLISH_STOP_WORDS)
+        if not text:continue
         weight=.25 if channel==0 and intent else 1.0
         scores=bm25_scores(text,index)
         ranked=sorted(((i,float(s)) for i,s in enumerate(scores) if s>0),key=lambda x:(-x[1],pool[x[0]]["id"]))

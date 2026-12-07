@@ -50,3 +50,9 @@ GraphANCHOR/
 ```
 
 통합 명제 지도와 선택 패널의 표시 규칙은 [Reading map](reading-map.md)에 있습니다. `paper-readiness-map.js`는 현재 명제 지도와 저장된 근거를 정확한 ID·원문·역할로 대응하며 검색이나 모델 분석을 하지 않습니다.
+
+## Search and layout refinement
+
+`shared_textbook_background.initial_search_plan`은 실제 초기 지도 대상 중 최대 여섯 내용에 대해 교과서 용어에 근거한 검색 의도를 구성합니다. `textbook_requirement_retrieval.vocabulary_anchors`는 표제어의 괄호 약어와 짧은 기본 개념을 별도 검색 채널로 사용합니다. 어휘 점수는 검색 후보 생성에만 쓰며, 불용어를 제거합니다. 초기 E 후보는 각 참여 역할·조건별로 다양하게 선정하고 개수를 제한합니다. 문맥은 지시 대상 확인에 사용하며, 설명 판정과 색칠 범위를 원문 전체로 확대하지 않습니다.
+
+`GraphAnchorReadingOverlay.packClusters`는 공유 노드 구조를 유지하며 독립 영역을 분리합니다. 그래프의 source ID·관계는 유지하고 표시 좌표만 바꿉니다. 사용자가 선택한 문장은 같은 지도에서 확대합니다. 많은 명제를 표시할 때의 작은 글자와 미해결 복습 경로는 평가의 제한으로 기록합니다.
