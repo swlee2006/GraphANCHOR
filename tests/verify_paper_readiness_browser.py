@@ -48,6 +48,7 @@ def main():
         assert not page.locator('#readiness-workspace').count(), 'No parallel readiness screen'
         assert not page.locator('#readiness-tab').count(), 'No separate readiness tab'
         page.evaluate("document.getElementById('graph-title').textContent='[가상 예시] 통합 명제 지도';const caption=document.createElement('h2');caption.textContent='[가상 예시] 통합 명제 지도';eventScreen.prepend(caption)")
+        assert page.evaluate("eventUI.supportAreaHits.some(r=>r.filled && r.part.function==='explains_mechanism')")
         positions=page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
         for _ in range(2):page.locator('#reading-support-overlay').click()
         assert positions==page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
@@ -64,13 +65,19 @@ def main():
         # A defined participant never turns its predicate/relation blue.
         assert page.evaluate("!readingSupport.projection.edgeIds.has('synthetic-edge-0a')")
         assert page.evaluate("!readingSupport.projection.nodeIds.has(eventUI.result.events[0].event_id)")
-        assert page.evaluate("readingSupport.projection.nodeIds.has('synthetic-concept-0')")
+        assert page.evaluate("!readingSupport.projection.nodeIds.has('synthetic-concept-0')"), "General background does not fully explain the participant"
         checks=page.evaluate("""(()=>{const graph=structuredClone(eventUI.result),saved=structuredClone(readingSupport.value),project=GraphAnchorReadingOverlay.project;
           const target=saved.knowledge[0];const other=structuredClone(graph.edges[0]);other.id='unreviewed-shared-use';other.event_id=graph.events[1].event_id;graph.edges.push(other);
           const shared=!project(graph,saved).nodeIds.has('synthetic-concept-0');
           target.quote+=' changed';const stale=project(graph,saved).parts.every(p=>p.claim!==graph.claims[0].event_id);
           return {shared,stale};})()""")
         assert all(checks.values()),checks
+        assert page.evaluate("""(()=>{const graph=structuredClone(eventUI.result),saved=structuredClone(readingSupport.value);
+          const unit=saved.knowledge[0];unit.coverage.covered=[{target_parts:[{text:'after a delay',role:'ARGM-TMP',event_id:graph.events[0].event_id}],function:'qualifies',scope:'same_scope'}];
+          const part=GraphAnchorReadingOverlay.project(graph,saved).parts.find(p=>p.claim===graph.claims[0].event_id);
+          return part && !part.anchored && part.function==='qualifies' && part.edgeIds.length===0;
+        })()"""), 'A condition absent from graph nodes stays an evidence annotation'
+
         with page.expect_download() as download:
             page.evaluate("document.getElementById('export-png').click()")
         assert download.value.suggested_filename=='GraphANCHOR-reading-map.png'

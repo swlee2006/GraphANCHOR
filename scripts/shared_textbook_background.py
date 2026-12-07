@@ -44,6 +44,10 @@ Do not classify a target's repetition as a background explanation. Preserve cond
 and uncertainty. A property/definition alone is not an answer about why an experimental effect occurs.
 different_scope or unknown items are NOT positive support: the program moves them to uncovered.
 b is the global textbook registry i, never a position in a candidate list. Use only task candidates.
+defines_term REQUIRES at least one selected background frame with 'definition' in types.
+A property or mechanism frame must not be relabeled defines_term, even when it mentions a term.
+If it only describes a general property, assess elaborates with an explicit scope limit instead,
+or leave uncovered. Never change a function merely to pass validation.
 Conjunctions such as 'and' or 'but also' are not by themselves causal relations.
 Do not invent a neural/causal mechanism question absent from the supplied requirements.
 '''
@@ -251,6 +255,7 @@ def read_report(analysis,result):
                 coverage['covered']=kept
                 if removed:
                     coverage['covered']=kept;coverage['status']='partial' if kept else 'not_reviewed'
+                    coverage['review_completed']=True
                     valid_units={r['unit_id'] for r in kept}
                     for question in goal['questions']:
                         for name in ('answers','candidates'):
@@ -266,6 +271,10 @@ def assess_batch(folder,index,batch,model):
     from background_claim_relations import request_stream,safe_error
     request=[dict(role='system',content=SYSTEM),dict(role='user',content=json.dumps(payload(batch),ensure_ascii=False))]
     path=folder/'responses'/f'{index}.json';key=fingerprint([VERSION,model,request]);start=time.perf_counter()
+    cache=folder/'responses'/('cached_'+key+'.json')
+    if cache.is_file():
+        previous=json.loads(cache.read_text(encoding='utf-8'))
+        if previous.get('input_key')==key and previous.get('status')=='valid':return dict(previous,reused=True,seconds=0)
     saved=dict(model=model,messages=request,input_key=key,status='failed',target_ids=[t['goal']['target']['id'] for t in batch])
     try:
         saved.update(asyncio.run(request_stream(request,model,start,max_tokens=6144,timeout_seconds=480)))
@@ -273,7 +282,9 @@ def assess_batch(folder,index,batch,model):
         value,_=parse_response(saved['raw']);answers,errors=validate(value,batch)
         saved.update(status='partial' if errors or len(answers)!=len(batch) else 'valid',answers=answers,errors=errors)
     except Exception as exc:saved.update(safe_error(exc))
-    saved['seconds']=round(time.perf_counter()-start,3);atomic_json(path,saved);return saved
+    saved['seconds']=round(time.perf_counter()-start,3);atomic_json(path,saved)
+    if saved['status']=='valid':atomic_json(cache,saved)
+    return saved
 
 
 def review_selected(run,target_ids):
@@ -283,13 +294,42 @@ def review_selected(run,target_ids):
     report=read_report(Path(run)/'analysis',result)
     if report is None:raise ValueError('Shared textbook evidence changed; rebuild its document plan')
     tasks=json.loads((folder/'tasks.json').read_text(encoding='utf-8'))
-    reviews={g['target']['id']:g['coverage'] for g in report['goals'] if g['coverage']['status']!='not_reviewed'}
+    reviews={g['target']['id']:g['coverage'] for g in report['goals'] if g['coverage']['status']!='not_reviewed' or g['coverage'].get('review_completed')}
     selected=[t for t in tasks if t['goal']['target']['id'] in target_ids and t['goal']['target']['id'] not in reviews]
+    if selected and (folder/'report.json').is_file():
+        archive=folder/'report_history'/str(time.time_ns());archive.mkdir(parents=True,exist_ok=True)
+        from shutil import copy2
+        copy2(folder/'report.json',archive/'report.json')
+    requests=0
     for batch in batches_for(selected):
+        requests+=1
         saved=assess_batch(folder,'demand_'+str(time.time_ns()),batch,os.environ.get('OPENAI_MODEL',MODEL))
         reviews.update(saved.get('answers',{}))
         atomic_json(folder/'report.json',report_for(tasks,reviews,report['source_key']))
-    return dict(new_E_targets=len(selected),reviewed=len(reviews),new_textbook_D_requests=0)
+    return dict(new_E_targets=len(selected),new_E_requests=requests,reviewed=len(reviews),new_textbook_D_requests=0)
+
+
+def prepare_initial_map(run):
+    """Complete only the actual default map's missing E tasks using shared D."""
+    from run_focused_claim_relations import load
+    from concept_event_projection import project_concepts
+    from reading_scope import default_limit
+    result,_,ranking=load(run)
+    graph=project_concepts(result,limit=default_limit(result),ranking=ranking)
+    ids=[c['proposition_id'] for c in graph['claims']]
+    folder=Path(run)/'analysis/document_background'
+    before=read_report(Path(run)/'analysis',result)
+    if before is None:
+        summary=dict(status='unavailable',targets=ids,policy='unassessed_not_absent',new_E_targets=0,new_textbook_D_requests=0)
+    else:
+        evaluation=review_selected(run,ids)
+        after=read_report(Path(run)/'analysis',result)
+        reviewed={g['target']['id'] for g in after['goals'] if g['coverage']['status']!='not_reviewed' or g['coverage'].get('review_completed')}
+        pending=[id for id in ids if id not in reviewed]
+        summary=dict(evaluation,status='complete' if not pending else 'partial',targets=ids,pending=pending,
+                     policy='default_map_scope_before_expansion; existing_D_and_E_reused')
+    atomic_json(folder/'initial_map_preparation.json',summary)
+    return summary
 
 
 def execute(run,review_all=True):
@@ -314,7 +354,9 @@ def execute(run,review_all=True):
     tick=time.perf_counter();catalog=folder/'catalog';build_catalog(run/'inputs/textbook.pdf',catalog)
     timings.append(dict(stage='fresh_textbook_catalog',seconds=round(time.perf_counter()-tick,3)))
     tick=time.perf_counter();checkpoint('shared_textbook_D')
-    priority_goals=original['goals'] if review_all else original['goals'][:default_limit(result)]
+    from concept_event_projection import project_concepts
+    initial_ids={c['proposition_id'] for c in project_concepts(result,limit=default_limit(result),ranking=ranking)['claims']}
+    priority_goals=original['goals'] if review_all else [g for g in original['goals'] if g['target']['id'] in initial_ids]
     priority_ids={g['target']['id']:(1.0 if review_all else 1/(i+1)) for i,g in enumerate(priority_goals)}
     priorities={}
     for m in memberships:
@@ -324,7 +366,8 @@ def execute(run,review_all=True):
         D_prompt_budget=24000 if review_all else 12000,requirement_priorities=priorities,priority_context=extract_abstract(run/'inputs/paper.pdf').get('text',''))
     timings.append(dict(stage='shared_retrieval_and_D',seconds=round(time.perf_counter()-tick,3),**retrieval))
     result,_,_=load(run);source_key=fingerprint(units_from_D(result));tasks=tasks_for(original,result,memberships)
-    initial_count=default_limit(result)
+    tasks.sort(key=lambda t:t['goal']['target']['id'] not in initial_ids)
+    initial_count=sum(t['goal']['target']['id'] in initial_ids for t in tasks)
     tasks=share_initial_candidates(tasks,initial_count)
     priority_count=len(tasks) if review_all else initial_count
     priority=tasks[:priority_count]
@@ -354,7 +397,7 @@ def execute(run,review_all=True):
     timings.append(dict(stage='batched_E',seconds=round(time.perf_counter()-tick,3),requests=len(batches)))
     report=report_for(tasks,reviews,source_key);atomic_json(folder/'report.json',report)
     summary=dict(status=('complete_document_scope' if len(reviews)==len(priority) else 'partial_document_scope') if review_all else ('complete_initial_scope' if len(reviews)==len(priority) else 'partial_initial_scope'),seconds=round(time.perf_counter()-started,3),timings=timings,
-        review_policy='all_eligible_targets' if review_all else 'initial_abstract_prefix',
+        review_policy='all_eligible_targets' if review_all else 'actual_initial_map_scope',
         paper_claims=len(tasks),initial_review_scope=len(priority),reviewed=len(reviews),remaining=len(tasks)-len(reviews),remaining_E_policy='on_demand_not_missing_knowledge',shared_search_tasks=len(queries),requirement_memberships=len(memberships),
         textbook_D= retrieval['coverage'],E_requests=len(batches),E_results=stats,
         coverage_statuses=dict(Counter(r['status'] for r in reviews.values())),unique_explanations=len({r['unit_id'] for v in reviews.values() for r in v['covered']}),

@@ -467,6 +467,8 @@ function readingEventGroup(cy,ids){
 }
 function selectReadingBackgroundArea(point){
   if(!point)return false;
+  const support=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);
+  if(support){selectConceptClaim(support.claim);return true;}
   const hit=(eventUI.backgroundAreaHits||[]).filter(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2)
     .sort((a,b)=>a.box.w*a.box.h-b.box.w*b.box.h)[0];
   if(hit){selectConceptClaim(hit.claim,hit.events[0]);return true;}
@@ -510,19 +512,36 @@ function installClaimHighlights(cy,value){
         const outer=GraphAnchorReadingOverlay.hull(all.flatMap(p=>[{x:p.x-16,y:p.y-16},{x:p.x+16,y:p.y+16}]));
         GraphAnchorReadingOverlay.outline(context,outer);context.strokeStyle='rgba(125,108,107,.5)';context.lineWidth=1;context.setLineDash([6,6]);context.stroke();context.setLineDash([]);
       }
+      eventUI.supportAreaHits=[];
       if(typeof readingSupport!=='undefined'&&readingSupport.overlay&&readingSupport.projection){
-        const projection=readingSupport.projection;
-        for(const part of projection.parts){
-          const group=part.whole?readingEventGroup(cy,[part.event]).nodes():cy.collection();
-          if(group.length){
-            const points=GraphAnchorReadingOverlay.hull(group.map(n=>{const b=n.renderedBoundingBox({includeLabels:true});return [{x:b.x1-7,y:b.y1-7},{x:b.x2+7,y:b.y1-7},{x:b.x2+7,y:b.y2+7},{x:b.x1-7,y:b.y2+7}];}).flat());
-            GraphAnchorReadingOverlay.outline(context,points);context.fillStyle='rgba(61,133,188,.12)';context.fill();
-          }else for(const id of part.edgeIds){
-            const edge=cy.getElementById(id);if(!edge.length)continue;
-            const a=edge.source().renderedPosition(),b=edge.target().renderedPosition();
-            const concept=edge.source().data('kind')==='concept'?a:b,other=concept===a?b:a;
-            context.beginPath();context.moveTo(concept.x,concept.y);context.lineTo(concept.x+(other.x-concept.x)*.18,concept.y+(other.y-concept.y)*.18);context.lineCap='round';context.strokeStyle='rgba(57,131,189,.28)';context.lineWidth=23;context.stroke();context.lineCap='butt';
+        const seen=new Set();
+        const labels={defines_term:'정의',explains_mechanism:'원리',describes_method:'방법',qualifies:'조건',elaborates:'배경',evidence_for:'근거',contrasts:'비교'};
+        for(const part of readingSupport.projection.parts){
+          const key=part.claim+'|'+part.event+'|'+part.text+'|'+part.function;if(seen.has(key))continue;seen.add(key);
+          const ids=part.whole?readingEventGroup(cy,[part.event]).nodes().map(n=>n.id()):part.conceptIds;
+          const nodes=cy.nodes().filter(n=>ids.includes(n.id()));
+          let box;
+          if(nodes.length){
+            const b=nodes.renderedBoundingBox({includeLabels:true});
+            box={x1:b.x1-10,y1:b.y1-10,x2:b.x2+10,y2:b.y2+10,w:b.w+20,h:b.h+20};
+            // A participant patch surrounds its own node/label, never its predicate.
+            GraphAnchorReadingOverlay.outline(context,GraphAnchorReadingOverlay.hull(nodes.map(n=>{
+              const q=n.renderedBoundingBox({includeLabels:true});return [{x:q.x1-10,y:q.y1-10},{x:q.x2+10,y:q.y1-10},{x:q.x2+10,y:q.y2+10},{x:q.x1-10,y:q.y2+10}];}).flat()));
+            context.fillStyle=part.partialScope?'rgba(42,125,190,.10)':'rgba(42,125,190,.24)';context.strokeStyle='rgba(42,125,190,.8)';context.lineWidth=1.3;context.fill();context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
+          }else{
+            const n=cy.getElementById(part.event);if(!n.length)continue;const b=n.renderedBoundingBox({includeLabels:true});
+            // Evidence with no safe concept mapping is a text annotation, not a filled assertion.
+            box={x1:b.x2+6,y1:b.y1-24,x2:b.x2+6,y2:b.y1-24,w:0,h:0};
           }
+          const suffix=(part.whole?'내용':labels[part.function]||'설명')+(part.partialScope?' 일부':'');
+          const phrase=part.text.length>24?part.text.slice(0,23)+'…':part.text;
+          const title=suffix+(nodes.length?'':' · '+phrase);
+          context.font='600 11px Segoe UI, Malgun Gothic, sans-serif';
+          const width=context.measureText(title).width+12;
+          const x=Math.max(4,Math.min(w-width-4,box.x1)),y=Math.max(4,Math.min(h-23,box.y1-22));
+          context.fillStyle='#e2eff9';context.strokeStyle='#77a6c9';context.lineWidth=1;context.beginPath();context.roundRect(x,y,width,21,7);context.fill();context.stroke();
+          context.fillStyle='#235e89';context.fillText(title,x+6,y+14);
+          eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:x,y1:y,x2:x+width,y2:y+21},filled:nodes.length>0});
         }
       }
     }

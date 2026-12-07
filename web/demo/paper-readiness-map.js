@@ -3,12 +3,14 @@
 // Exact-ID, exact-source projection. Shared concepts do not transfer support.
 window.GraphAnchorReadingOverlay=(()=>{
   function project(graph,saved){
-    const edgeIds=new Set(),nodeIds=new Set(),wholeEvents=new Set(),roleEdges=new Set(),parts=[];
+    const edgeIds=new Set(),nodeIds=new Set(),wholeEvents=new Set(),roleEdges=new Set(),parts=[],claims=[];
     const events=new Map(graph.events.map(e=>[e.event_id,e]));
     const units=new Map((saved?.knowledge||[]).map(u=>[u.id,u]));
     for(const claim of graph.claims){
       const unit=units.get(claim.proposition_id);
-      if(!unit||unit.quote!==claim.quote)continue;
+      const valid=unit&&unit.quote===claim.quote;
+      claims.push({id:claim.event_id,status:valid?unit.coverage.status:'pending',reviewed:valid&&(unit.background_review_completed??!['pending','failed'].includes(unit.coverage.status)),types:unit?.types||[]});
+      if(!valid)continue;
       for(const row of unit.coverage.covered||[])for(const part of row.target_parts||[]){
         const event=events.get(part.event_id);
         if(!event||!claim.member_event_ids.includes(part.event_id)||event.quote!==unit.quote||!part.text||!unit.quote.includes(part.text))continue;
@@ -18,8 +20,10 @@ window.GraphAnchorReadingOverlay=(()=>{
         const concepts=new Set(roles.flatMap(a=>a.concept_ids||[]));
         const edges=graph.edges.filter(e=>e.kind==='argument'&&e.event_id===event.event_id&&
           (whole||e.role===part.role)&&(concepts.has(e.source)||concepts.has(e.target)));
-        for(const edge of edges){roleEdges.add(edge.id);if(whole)edgeIds.add(edge.id);}
-        parts.push({claim:claim.event_id,event:event.event_id,text:part.text,whole,edgeIds:edges.map(e=>e.id),conceptIds:[...concepts]});
+        for(const edge of edges){if(whole||row.function==='defines_term'||row.scope==='same_scope')roleEdges.add(edge.id);if(whole)edgeIds.add(edge.id);}
+        parts.push({claim:claim.event_id,event:event.event_id,text:part.text,whole,role:part.role,function:row.function,partialScope:row.scope==='general_principle'&&row.function!=='defines_term',limitation:row.limitation,explanation:row.explanation,types:unit.types,
+          // A partial assertion or modifier without a drawn concept stays a local evidence label.
+          edgeIds:edges.map(e=>e.id),conceptIds:[...concepts],anchored:whole||edges.length>0});
       }
     }
     // A shared node is blue only if all its visible paper usages are explained.
@@ -27,7 +31,7 @@ window.GraphAnchorReadingOverlay=(()=>{
       const usage=graph.edges.filter(e=>e.kind==='argument'&&(e.source===node.id||e.target===node.id)&&events.get(e.event_id)?.source==='paper');
       if(usage.length&&usage.every(e=>roleEdges.has(e.id)))nodeIds.add(node.id);
     }
-    return {edgeIds,nodeIds,wholeEvents,parts};
+    return {edgeIds,nodeIds,wholeEvents,parts,claims,reviewed:claims.filter(c=>c.reviewed).length,pending:claims.filter(c=>!c.reviewed).length};
   }
   function hull(points){
     const sorted=[...points].sort((a,b)=>a.x-b.x||a.y-b.y);

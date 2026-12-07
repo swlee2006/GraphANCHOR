@@ -40,15 +40,18 @@ def analyze(run, stage, resume=False):
     if (run / "inputs/textbook.pdf").is_file() and not (resume and (analysis/"document_background/summary.json").is_file()):
         from shared_textbook_background import execute
         try:
-            stage("shared_textbook_and_E", lambda: execute(run))
+            stage("shared_textbook_and_E", lambda: execute(run,review_all=False))
             (analysis / "document_background/unavailable.json").unlink(missing_ok=True)
         except Exception as exc:
             # A missing/unsupported index or failed retrieval cannot erase the paper
             # graph or be reported as missing textbook knowledge.
             atomic_json(analysis / "document_background/unavailable.json", dict(status="failed",
                 error_type=type(exc).__name__, policy="background_unassessed_not_absent"))
-    from document_flow import execute as build_flow
-    stage("document_flow", lambda: build_flow(run))
+    if (run / "inputs/textbook.pdf").is_file():
+        from shared_textbook_background import prepare_initial_map
+        stage("initial_map_background", lambda: prepare_initial_map(run))
+    # The integrated map consumes saved D/E directly. Whole-document prose
+    # synthesis remains available through the explicit flow-analysis endpoint.
     from run_reading_questions import execute as prepare_questions
     try:
         stage("local_question_preparation", lambda: prepare_questions(run, prepare_only=True))

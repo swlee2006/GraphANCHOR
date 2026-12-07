@@ -190,6 +190,7 @@ def snapshot(run):
     eligible = {e["event_id"] for e in inv["result"]["events"] if e.get("display_eligible")
                 and (not allowed or e["event_id"] in allowed)}
     knowledge = [dict(u, coverage=coverage_for(u, goals.get(k)),
+                      background_review_completed=bool(goals.get(k) and (goals[k]["coverage"]["status"]!="not_reviewed" or goals[k]["coverage"].get("review_completed"))),
                       explorer_event_id=next((eid for eid in u["event_ids"] if eid in eligible), None))
                  for k, u in inv["units"].items()]
     by_id = {u["id"]: u for u in knowledge}

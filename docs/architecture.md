@@ -11,7 +11,7 @@
 | PDF 구조 | `scripts/paper_structure.py`, `scripts/proposition_pipeline.py` | 제목·초록·본문과 출처 위치 구성 |
 | 지식 추출 | `scripts/kg_native_demo_build.py`, `scripts/run_kg_native_pilot.py` | 문단의 사건·역할·유형·조건과 근거 검사 |
 | 교과서 배경 | `scripts/shared_textbook_background.py`, `scripts/run_textbook_requirement_retrieval.py` | 배경 요구 공유, 후보 검색, 중복 D 감소, 설명 범위 E 검토 |
-| 전체 흐름 | `scripts/document_flow.py` | 문단 내용 정리, 연속 내용 묶음, 문단 관계와 별도 배경 검토 |
+| 전체 흐름 | `scripts/document_flow.py` | 명시적 추가 분석용 문단 내용 정리·문단 관계. 통합 지도 진입에는 호출하지 않음 |
 | 읽기 모델 | `scripts/paper_readiness.py` | 출처와 저장 revision에 맞는 보수적 화면 데이터 생성 |
 | 프런트엔드 | `web/demo/paper-readiness-map.js`, `web/demo/paper-readiness.js`, `web/demo/paper-readiness.css` | 통합 명제 지도 위 설명 범위 투영, 선택 패널과 원문 연결 |
 

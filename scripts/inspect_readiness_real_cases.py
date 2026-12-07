@@ -26,7 +26,7 @@ def main():
             if args.case and args.case!=case['id']:continue
             run=args.run_root/case['run_id']
             if not (run/'analysis/pipeline_status.json').is_file():continue
-            out=run/'analysis/browser_evaluation_integrated_map';out.mkdir(parents=True,exist_ok=True)
+            out=run/'analysis/browser_evaluation_scope_regions';out.mkdir(parents=True,exist_ok=True)
             page=browser.new_page(viewport=dict(width=1440,height=1000));errors=[];posts=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
             def guard(route):
@@ -37,6 +37,16 @@ def main():
             page.wait_for_function('eventUI.claimAreaRegions?.length===eventUI.result.claims.length')
             seconds=round(time.perf_counter()-started,3);value=page.evaluate('readingSupport.value');claims=page.evaluate('eventUI.result.claims')
             page.screenshot(path=str(out/'overview-desktop.png'),full_page=True)
+            region_stats=page.evaluate("({reviewed:readingSupport.projection.reviewed,pending:readingSupport.projection.pending,regions:eventUI.supportAreaHits.length,filled:eventUI.supportAreaHits.filter(r=>r.filled).length,annotations:eventUI.supportAreaHits.filter(r=>!r.filled).length})")
+            assert region_stats['pending']==0, region_stats
+            on_image=page.locator('#event-graph').screenshot()
+            page.locator('#reading-support-overlay').click();off_image=page.locator('#event-graph').screenshot();page.locator('#reading-support-overlay').click()
+            from PIL import Image
+            import io
+            def blue_pixels(raw):
+                return sum(b-r>25 and b-g>4 and b>100 for r,g,b in Image.open(io.BytesIO(raw)).convert('RGB').getdata())
+            blue_added=blue_pixels(on_image)-blue_pixels(off_image)
+            if region_stats['filled']:assert blue_added>100,(region_stats,blue_added)
             first=page.locator('.workspace-core-item').first;first.hover();assert page.evaluate('eventUI.previewClaim===eventUI.result.claims[0].event_id')
             before=page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
             page.locator('#reading-support-overlay').click();page.locator('#reading-support-overlay').click()
@@ -74,13 +84,13 @@ def main():
             assert not errors,errors
             assert not posts,posts
             record=dict(case=case['id'],actual_saved_outputs=True,initial_screen_seconds=seconds,integrated_default_view=True,
-                initial_core_claims=len(claims),initial_core_claims_with_reviewed_explanation=len(default_positive),all_initial_core_regions_visible=True,
+                initial_core_claims=len(claims),initial_background_review=region_stats,blue_pixels_added=blue_added,initial_core_claims_with_reviewed_explanation=len(default_positive),all_initial_core_regions_visible=True,
                 sentence_hover_and_click=True,overlay_preserves_layout=True,evidence_navigation=evidence,textbook_map=book_map,
                 mobile_no_horizontal_overflow=True,page_errors=errors,unexpected_model_posts=posts,
                 scope='Selected core claims, not an exhaustive paper inventory. Programmatic target selection may be used for evidence checks; novice discoverability and learner mastery are not measured.')
-            atomic_json(run/'analysis/readiness_integrated_map_evaluation.json',record);records.append(record);print(json.dumps(record,ensure_ascii=False),flush=True);page.close()
+            atomic_json(run/'analysis/readiness_scope_regions_evaluation.json',record);records.append(record);print(json.dumps(record,ensure_ascii=False),flush=True);page.close()
         browser.close()
-    atomic_json(args.run_root.parent/'integrated_map_evaluation_comparison.json',records)
+    atomic_json(args.run_root.parent/'scope_regions_evaluation_comparison.json',records)
 
 
 if __name__=='__main__':main()

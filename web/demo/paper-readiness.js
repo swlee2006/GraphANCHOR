@@ -34,7 +34,7 @@ function applyReadingSupport(){
   for(const [color,label] of [['#d99a99','논문의 핵심 내용'],['#5d9fcd','교과서가 설명하는 부분']]){
     const span=el('span'),mark=el('b');mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
   }
-  eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · 파란색은 확인된 설명입니다. 미검토·분석 실패는 지식 부족을 뜻하지 않습니다.';
+  eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · 배경 검토 '+projection.reviewed+'/'+value.claims.length+'개'+(projection.pending?' · 미완료 '+projection.pending+'개: 파란색이 없다는 이유로 준비 부족을 판단하지 마세요.':' · 파란 구역은 확인된 설명이며, 구역의 크기는 설명 비율이 아닙니다.');
   const a=saved?.analysis;
   supportScopeText.textContent='영역은 현재 선정된 핵심 문장들의 명제 묶음입니다. 논문 전체 문장·그림·표를 빠짐없이 표시한 것은 아닙니다. 파란색은 확인된 교과서 설명이며 개인의 이해도를 측정하지 않습니다. 같은 개념을 공유해도 다른 명제의 설명으로 확대하지 않습니다. 면적·거리·색의 비율은 준비도 점수가 아닙니다.'+
     (a?` 전체 인식 범위: ${a.paragraphs}문단, 지식 조각 ${a.knowledge_units}개. 추출 실패 ${a.extraction.failed}문단, 추출 미완료 ${a.extraction.pending}문단.`:' 교과서 검토 결과를 아직 불러오지 못해 설명 범위 판단을 보류합니다.');
@@ -133,7 +133,7 @@ function readinessQuotedParts(unit){
 }
 function renderReadinessUnit(unit){
   const card=el('article',undefined,'readiness-knowledge');card.dataset.status=unit.coverage.status;card.dataset.knowledgeId=unit.id;
-  card.append(el('h4',readinessLabels[unit.coverage.status]),readinessQuotedParts(unit));
+  card.append(el('h4',unit.coverage.status==='pending'&&unit.background_review_completed?'검토 후 판단 보류':readinessLabels[unit.coverage.status]),readinessQuotedParts(unit));
   const novelty=unit.types.some(t=>['observation','comparison','recommendation'].includes(t));
   if(novelty)card.append(el('small','논문의 새 결과·비교·제안은 읽으며 배울 내용입니다. 설명 미확인이 곧 준비 부족을 뜻하지 않습니다.'));
   for(const row of unit.coverage.covered){
@@ -163,7 +163,7 @@ function renderReadinessUnit(unit){
     }
   }
   for(const row of unit.coverage.uncovered)card.append(el('p','추가 확인: '+row.explanation,'readiness-limitation'));
-  if(unit.coverage.status==='pending')card.append(el('p','아직 충분히 검토되지 않았습니다. 교과서에 없다는 뜻은 아닙니다.'));
+  if(unit.coverage.status==='pending')card.append(el('p',unit.background_review_completed?'검토했지만 설명 범위를 확정하지 못했습니다. 교과서에 없다는 뜻은 아닙니다.':'아직 충분히 검토되지 않았습니다. 교과서에 없다는 뜻은 아닙니다.'));
   const tools=el('div',undefined,'readiness-detail-actions');
   tools.append(readinessSourceLink('paper',unit.pdf_page,'논문 원문 확인'));
   if(unit.explorer_event_id){

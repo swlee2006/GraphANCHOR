@@ -54,12 +54,14 @@ class NativePipelineTests(unittest.TestCase):
                         f"Retrieval supports memory after {timing} delays in this synthetic example that is only used for automated testing of a full document.", fontsize=11)
                 doc.save(paper)
             args = argparse.Namespace(output_dir=run / "analysis", paper=paper, textbook=None)
-            with patch("kg_native_demo_build.infer", side_effect=self.fake_D), patch("document_flow._request", side_effect=self.fake_flow), patch("run_reading_questions.execute"), contextlib.redirect_stdout(io.StringIO()):
+            with patch("kg_native_demo_build.infer", side_effect=self.fake_D), patch("document_flow._request", side_effect=self.fake_flow) as flow_request, patch("run_reading_questions.execute"), contextlib.redirect_stdout(io.StringIO()):
                 pipeline(args)
+            flow_request.assert_not_called()
             value = snapshot(run)
             self.assertEqual(self.input_count, 3)
             self.assertEqual(value["analysis"]["paragraphs"], 3)
-            self.assertEqual(value["analysis"]["summarized"], 3)
+            self.assertEqual(value["analysis"]["summarized"], 0)
+            self.assertFalse((run/"analysis/document_flow").exists())
             self.assertEqual(value["analysis"]["knowledge_units"], 3)
             self.assertEqual(value["analysis"]["background_reviewed"], 0)
             self.assertTrue(all(p["coverage_status"] == "pending" for p in value["paragraphs"]))

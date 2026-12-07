@@ -1,0 +1,75 @@
+{
+  "scope": "Existing local saved examples; not a controlled first-run speed comparison or a student user study.",
+  "cases": [
+    {
+      "case": "psychology_testing",
+      "initial_core_claims": 5,
+      "initial_background_review": {
+        "reviewed": 5,
+        "pending": 0,
+        "regions": 1,
+        "filled": 1,
+        "annotations": 0
+      },
+      "initial_screen_seconds": 0.583,
+      "blue_pixels_added": 3331,
+      "overlay_preserves_layout": true,
+      "mobile_no_horizontal_overflow": true,
+      "page_errors": [],
+      "unexpected_model_posts": []
+    },
+    {
+      "case": "biology_cas9",
+      "initial_core_claims": 6,
+      "initial_background_review": {
+        "reviewed": 6,
+        "pending": 0,
+        "regions": 2,
+        "filled": 1,
+        "annotations": 1
+      },
+      "initial_screen_seconds": 0.579,
+      "blue_pixels_added": 2186,
+      "overlay_preserves_layout": true,
+      "mobile_no_horizontal_overflow": true,
+      "page_errors": [],
+      "unexpected_model_posts": []
+    },
+    {
+      "case": "psychology_caffeine",
+      "initial_core_claims": 2,
+      "initial_background_review": {
+        "reviewed": 2,
+        "pending": 0,
+        "regions": 2,
+        "filled": 2,
+        "annotations": 0
+      },
+      "initial_screen_seconds": 0.244,
+      "blue_pixels_added": 1956,
+      "overlay_preserves_layout": true,
+      "mobile_no_horizontal_overflow": true,
+      "page_errors": [],
+      "unexpected_model_posts": []
+    }
+  ],
+  "review_cost": {
+    "new_textbook_D_requests": 0,
+    "new_E_batches": 3,
+    "unique_missing_targets": 3,
+    "one_failed_batch_retried": true,
+    "approximately_seconds": 35
+  },
+  "assessment": {
+    "accuracy": "Exact target IDs, source spans and roles control painting. General-principle support remains partial; an explained participant never automatically explains the predicate.",
+    "textbook_links": "Textbook/paper PDF navigation and chapter-map navigation passed for three cases.",
+    "undergraduate_utility": "The visible patches identify where to inspect evidence before expanding background. Human inspection found the patches identifiable; discoverability and interpretation by novice students are not measured.",
+    "limitations": [
+      "Patch size is display geometry, not a readiness fraction.",
+      "New model judgements remain fallible and source inspection is required.",
+      "Only initial core targets are pre-reviewed; increasing scope may reveal pending work.",
+      "First paper D extraction is still the principal fresh-run cost.",
+      "Blue-pixel deltas verify visible rendering, not human comprehension."
+    ]
+  }
+}
