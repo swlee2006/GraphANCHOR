@@ -21,7 +21,10 @@ def inspect(page):
         regions:eventUI.supportAreaHits.length,filled_regions:eventUI.supportAreaHits.filter(h=>h.filled).length,
         background_reviewed:readingSupport.projection.reviewed,background_pending:readingSupport.projection.pending,
         minimum_label_font_px:Math.min(...labels.map(n=>parseFloat(n.style('font-size'))*cy.zoom())),
-        full_assertions_colored:readingSupport.projection.wholeEvents.size};
+        full_assertions_colored:readingSupport.projection.wholeEvents.size,
+        prepared_bubbles:eventUI.supportAreaHits.filter(h=>h.bubble&&h.part.preparationId).length,
+        bubble_collisions:eventUI.supportAreaHits.filter(h=>h.bubble).filter((a,i,all)=>all.slice(0,i).some(b=>Math.min(a.box.x2,b.box.x2)>Math.max(a.box.x1,b.box.x1)&&Math.min(a.box.y2,b.box.y2)>Math.max(a.box.y1,b.box.y1))).length,
+        bubble_node_overlaps:eventUI.supportAreaHits.filter(h=>h.bubble).filter(a=>cy.nodes().filter(n=>n.data('kind')!=='support-space').some(n=>{const b=n.renderedBoundingBox({includeLabels:true});return Math.min(a.box.x2,b.x2)>Math.max(a.box.x1,b.x1)&&Math.min(a.box.y2,b.y2)>Math.max(a.box.y1,b.y1);})).length};
     })()''')
 
 
@@ -57,9 +60,9 @@ def main():
                     card=page.locator('#reading-support-evidence');task['selection_opens_evidence']=card.count()>0
                     task['selected_font_px']=round(inspect(page)['minimum_label_font_px'],2)
                     if card.count():
-                        task['status']=card.get_attribute('data-status');task['explained_spans']=page.locator('#concept-selected-sentence [data-support=covered]').count()
+                        task['prepared_backgrounds']=card.locator('[data-confirmed=true]').count();task['status']=card.get_attribute('data-status');task['explained_spans']=page.locator('#concept-selected-sentence [data-support=covered]').count()
                         task['limitations_visible']=card.locator('.readiness-limitation').count()>0
-                        evidence=card.locator('details').first
+                        evidence=card.locator('[data-confirmed=true] details, details').first
                         task['textbook_evidence_available']=evidence.count()>0
                         if evidence.count():
                             evidence.locator('summary').click()

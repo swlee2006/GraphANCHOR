@@ -395,12 +395,12 @@ function readingCoreOrderEdges(value){
 }
 
 function readingLayoutKey(cy,value){
-  return ['cluster-components-v3',state.run,value.claims.map(c=>c.proposition_id).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
+  return ['cluster-components-v3',state.run,value.claims.map(c=>c.proposition_id).join(','),cy.nodes().filter(n=>n.data('kind')==='support-space').map(n=>n.id()).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
 }
 function arrangeReadingSources(cy,value){
   eventUI.readingScene=null;
   const coreIds=new Set(value.claims.flatMap(c=>c.member_event_ids));
-  let paper=cy.nodes().filter(n=>coreIds.has(n.id()));paper=paper.union(paper.connectedEdges('[kind="argument"]').connectedNodes());
+  let paper=cy.nodes().filter(n=>coreIds.has(n.id()));paper=paper.union(paper.connectedEdges('[kind="argument"]').connectedNodes()).union(cy.nodes().filter(n=>n.data('kind')==='support-space'));
   if(!paper.length)return;
   const key=readingLayoutKey(cy,value);
   if(eventUI.localLayout?.key!==key){
@@ -466,12 +466,14 @@ claimAreaToggle.append(claimAreaInput,document.createTextNode("선택한 내용 
 claimAreaInput.onchange=()=>eventUI.paintClaimAreas?.();
 function readingEventGroup(cy,ids){
   const nodes=cy.nodes().filter(n=>ids.includes(n.id()));
-  const edges=nodes.connectedEdges('[kind="argument"]');return nodes.union(edges).union(edges.connectedNodes());
+  const edges=nodes.connectedEdges('[kind="argument"]');return nodes.union(edges).union(edges.connectedNodes()).union(cy.nodes().filter(n=>n.data('kind')==='support-space'&&ids.includes(n.data('support_claim'))));
 }
 function selectReadingBackgroundArea(point){
   if(!point)return false;
   const support=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);
-  if(support){selectConceptClaim(support.claim);return true;}
+  if(support){selectConceptClaim(support.claim);
+    if(support.part.preparationId){const item=[...document.querySelectorAll('[data-preparation-id]')].find(n=>n.dataset.preparationId===support.part.preparationId);item?.scrollIntoView({block:'nearest'});item?.querySelector('details')?.setAttribute('open','');}
+    return true;}
   const hit=(eventUI.backgroundAreaHits||[]).filter(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2)
     .sort((a,b)=>a.box.w*a.box.h-b.box.w*b.box.h)[0];
   if(hit){selectConceptClaim(hit.claim,hit.events[0]);return true;}
@@ -518,7 +520,7 @@ function installClaimHighlights(cy,value){
       eventUI.supportAreaHits=[];
       if(typeof readingSupport!=='undefined'&&readingSupport.overlay&&readingSupport.projection){
         const seen=new Set();
-        const labels={defines_term:'정의',explains_mechanism:'원리',describes_method:'방법',qualifies:'조건',elaborates:'배경',evidence_for:'근거',contrasts:'비교'};
+        const labels={definition:'정의',property:'속성',mechanism:'기전',procedure:'절차',observation:'관찰',comparison:'비교',model_principle:'원리',recommendation:'제안'};
         for(const part of readingSupport.projection.parts){
           const key=part.claim+'|'+part.event+'|'+part.text+'|'+part.function;if(seen.has(key))continue;seen.add(key);
           const ids=part.whole?readingEventGroup(cy,[part.event]).nodes().map(n=>n.id()):part.conceptIds;
@@ -532,11 +534,14 @@ function installClaimHighlights(cy,value){
               const q=n.renderedBoundingBox({includeLabels:true});return [{x:q.x1-10,y:q.y1-10},{x:q.x2+10,y:q.y1-10},{x:q.x2+10,y:q.y2+10},{x:q.x1-10,y:q.y2+10}];}).flat()));
             context.fillStyle=part.partialScope?'rgba(42,125,190,.10)':'rgba(42,125,190,.24)';context.strokeStyle='rgba(42,125,190,.8)';context.lineWidth=1.3;context.fill();context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
           }else{
-            const n=cy.getElementById(part.event);if(!n.length)continue;const b=n.renderedBoundingBox({includeLabels:true});
-            // Evidence with no safe concept mapping is a text annotation, not a filled assertion.
-            box={x1:b.x2+6,y1:b.y1-24,x2:b.x2+6,y2:b.y1-24,w:0,h:0};
+            const n=cy.getElementById(part.slotId);if(!n.length)continue;
+            const center=n.renderedPosition(),radius=Math.max(3,Math.min(28,32*cy.zoom()));
+            context.beginPath();context.arc(center.x,center.y,radius,0,Math.PI*2);context.fillStyle='#d8eafa';context.fill();context.strokeStyle='#4186b8';context.lineWidth=1.4;context.stroke();
+            const type=part.types.find(t=>labels[t])||'property';context.font='600 '+Math.min(11,radius*.8)+'px Segoe UI, Malgun Gothic, sans-serif';context.textAlign='center';context.fillStyle='#235e89';if(radius>=10)context.fillText(labels[type],center.x,center.y+4);context.textAlign='left';
+            eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:center.x-radius,y1:center.y-radius,x2:center.x+radius,y2:center.y+radius},filled:true,bubble:true});
+            continue;
           }
-          const suffix=(part.whole?'내용':labels[part.function]||'설명')+(part.partialScope?' 일부':'');
+          const suffix=part.types.filter(t=>labels[t]).map(t=>labels[t]).slice(0,2).join('·')||'속성';
           const phrase=part.text.length>24?part.text.slice(0,23)+'…':part.text;
           const title=suffix+(nodes.length?'':' · '+phrase);
           context.font='600 11px Segoe UI, Malgun Gothic, sans-serif';

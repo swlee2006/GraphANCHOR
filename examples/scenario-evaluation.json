@@ -35,15 +35,19 @@
           "filled_regions": 1,
           "background_reviewed": 5,
           "background_pending": 0,
-          "minimum_label_font_px": 9.76473844450595,
+          "minimum_label_font_px": 10.262939385552173,
           "full_assertions_colored": 0,
-          "load_seconds": 0.733
+          "prepared_bubbles": 0,
+          "bubble_collisions": 0,
+          "bubble_node_overlaps": 0,
+          "load_seconds": 1.294
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
           "selected_font_px": 15.8,
+          "prepared_backgrounds": 0,
           "status": "pending",
           "explained_spans": 0,
           "limitations_visible": true,
@@ -59,23 +63,30 @@
           "unrelated_cluster_overlaps": 0,
           "overlapping_pairs": [],
           "core_claims": 5,
-          "regions": 2,
-          "filled_regions": 2,
+          "regions": 7,
+          "filled_regions": 7,
           "background_reviewed": 5,
           "background_pending": 0,
-          "minimum_label_font_px": 12.229551451187334,
+          "minimum_label_font_px": 10.778301886792454,
           "full_assertions_colored": 0,
-          "load_seconds": 1.317
+          "prepared_bubbles": 5,
+          "bubble_collisions": 0,
+          "bubble_node_overlaps": 0,
+          "load_seconds": 1.793
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
           "selected_font_px": 18.89,
+          "prepared_backgrounds": 1,
           "status": "unconfirmed",
           "explained_spans": 0,
           "limitations_visible": true,
-          "textbook_evidence_available": false,
+          "textbook_evidence_available": true,
+          "source_quote_visible": true,
+          "pdf_link_available": true,
+          "clicks_to_textbook_quote": 2,
           "background_expansion_stays_in_map": true,
           "unexpected_model_requests": 0,
           "page_errors": [],
@@ -84,12 +95,15 @@
             "unrelated_cluster_overlaps": 0,
             "overlapping_pairs": [],
             "core_claims": 12,
-            "regions": 2,
-            "filled_regions": 2,
+            "regions": 7,
+            "filled_regions": 7,
             "background_reviewed": 12,
             "background_pending": 0,
-            "minimum_label_font_px": 2.4221235154190173,
-            "full_assertions_colored": 0
+            "minimum_label_font_px": 2.25,
+            "full_assertions_colored": 0,
+            "prepared_bubbles": 5,
+            "bubble_collisions": 0,
+            "bubble_node_overlaps": 0
           },
           "mobile_horizontal_overflow": false,
           "mobile_keyboard_selection": true
@@ -119,18 +133,22 @@
           ],
           "core_claims": 6,
           "regions": 2,
-          "filled_regions": 1,
+          "filled_regions": 2,
           "background_reviewed": 6,
           "background_pending": 0,
           "minimum_label_font_px": 5.897555845569988,
           "full_assertions_colored": 0,
-          "load_seconds": 0.599
+          "prepared_bubbles": 0,
+          "bubble_collisions": 0,
+          "bubble_node_overlaps": 1,
+          "load_seconds": 0.942
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
           "selected_font_px": 15.46,
+          "prepared_backgrounds": 0,
           "status": "unconfirmed",
           "explained_spans": 0,
           "limitations_visible": true,
@@ -146,23 +164,30 @@
           "unrelated_cluster_overlaps": 0,
           "overlapping_pairs": [],
           "core_claims": 6,
-          "regions": 3,
-          "filled_regions": 2,
+          "regions": 10,
+          "filled_regions": 10,
           "background_reviewed": 6,
           "background_pending": 0,
-          "minimum_label_font_px": 7.952436194895592,
+          "minimum_label_font_px": 6.015796401930672,
           "full_assertions_colored": 0,
-          "load_seconds": 1.11
+          "prepared_bubbles": 7,
+          "bubble_collisions": 0,
+          "bubble_node_overlaps": 0,
+          "load_seconds": 1.156
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
-          "selected_font_px": 21,
+          "selected_font_px": 16.81,
+          "prepared_backgrounds": 2,
           "status": "unconfirmed",
           "explained_spans": 0,
           "limitations_visible": true,
-          "textbook_evidence_available": false,
+          "textbook_evidence_available": true,
+          "source_quote_visible": true,
+          "pdf_link_available": true,
+          "clicks_to_textbook_quote": 2,
           "background_expansion_stays_in_map": true,
           "unexpected_model_requests": 0,
           "page_errors": [],
@@ -171,12 +196,15 @@
             "unrelated_cluster_overlaps": 0,
             "overlapping_pairs": [],
             "core_claims": 12,
-            "regions": 4,
-            "filled_regions": 2,
+            "regions": 11,
+            "filled_regions": 11,
             "background_reviewed": 10,
             "background_pending": 2,
-            "minimum_label_font_px": 2.8065948917638037,
-            "full_assertions_colored": 0
+            "minimum_label_font_px": 3.8347725318839325,
+            "full_assertions_colored": 0,
+            "prepared_bubbles": 7,
+            "bubble_collisions": 0,
+            "bubble_node_overlaps": 0
           },
           "mobile_horizontal_overflow": false,
           "mobile_keyboard_selection": true
@@ -203,13 +231,17 @@
           "background_pending": 0,
           "minimum_label_font_px": 18.992207792207793,
           "full_assertions_colored": 0,
-          "load_seconds": 0.379
+          "prepared_bubbles": 0,
+          "bubble_collisions": 0,
+          "bubble_node_overlaps": 0,
+          "load_seconds": 0.536
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
           "selected_font_px": 21,
+          "prepared_backgrounds": 0,
           "status": "partial",
           "explained_spans": 1,
           "limitations_visible": true,
@@ -228,19 +260,23 @@
           "unrelated_cluster_overlaps": 0,
           "overlapping_pairs": [],
           "core_claims": 2,
-          "regions": 5,
-          "filled_regions": 3,
+          "regions": 10,
+          "filled_regions": 10,
           "background_reviewed": 2,
           "background_pending": 0,
-          "minimum_label_font_px": 17.96334012219959,
+          "minimum_label_font_px": 13.04733727810651,
           "full_assertions_colored": 0,
-          "load_seconds": 0.543
+          "prepared_bubbles": 4,
+          "bubble_collisions": 0,
+          "bubble_node_overlaps": 0,
+          "load_seconds": 0.682
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
-          "selected_font_px": 21,
+          "selected_font_px": 13.79,
+          "prepared_backgrounds": 3,
           "status": "partial",
           "explained_spans": 3,
           "limitations_visible": true,
@@ -256,42 +292,20 @@
             "unrelated_cluster_overlaps": 0,
             "overlapping_pairs": [],
             "core_claims": 12,
-            "regions": 8,
-            "filled_regions": 3,
+            "regions": 13,
+            "filled_regions": 13,
             "background_reviewed": 7,
             "background_pending": 5,
-            "minimum_label_font_px": 5.742304327480621,
-            "full_assertions_colored": 0
+            "minimum_label_font_px": 4.897921779022591,
+            "full_assertions_colored": 0,
+            "prepared_bubbles": 4,
+            "bubble_collisions": 0,
+            "bubble_node_overlaps": 0
           },
           "mobile_horizontal_overflow": false,
           "mobile_keyboard_selection": true
         }
       }
     }
-  ],
-  "scope_notes": [
-    "The before view reproduces the previous node-only layout and 16-pixel convex hull padding on preserved original outputs.",
-    "The after view uses separate cloned outputs with bounded search refinement and source-scope corrections.",
-    "This is a developer-simulated student walkthrough, not a student usability study.",
-    "The twelve-claim view has no unrelated cluster overlaps but labels remain too small for direct reading."
-  ],
-  "assessment": {
-    "accuracy": {
-      "improved": "Stopword-only retrieval is rejected. Alias matching uses source vocabulary. Source-bound scope corrections narrow two caffeine spans and reject one inappropriate population link.",
-      "remaining": "New model judgements are not a gold standard. The general background does not establish the novel experimental effects."
-    },
-    "textbook_connection": {
-      "improved": "More source-backed regions are visible, especially memory vocabulary in the caffeine case.",
-      "remaining": "Selecting delayed-test results or HNH cleavage still produces no verified textbook explanation. This remains an unresolved student task, not evidence of textbook absence."
-    },
-    "undergraduate_use": {
-      "improved": "Sentence hover, selected zoom, keyboard selection and evidence navigation remain in one map. Caffeine evidence can be opened in two clicks.",
-      "remaining": "Cas9 overview labels are about 8px. At 12 claims the 2–6px overview labels are unsuitable for direct reading. Students need selection/zoom and still lack a clear next study step for unsupported core mechanisms."
-    },
-    "speed": {
-      "improved": "Paper D is reused. Search refinement is capped at six new textbook passages per case per pass, and component reranking needs no new D.",
-      "remaining": "Two bounded search experiments and targeted E repairs were performed; their times are not an end-to-end fresh-run benchmark. First paper D remains a bottleneck."
-    },
-    "overall": "Improved spatial separation and source navigation; partial fulfillment of paper-reading preparation. Do not present this as a validated readiness score or a fully solved prerequisite guide."
-  }
+  ]
 }

@@ -23,3 +23,5 @@
 .readiness-quote [data-support=partial-pending]{background:repeating-linear-gradient(135deg,#dbeefa 0 5px,#edf0f2 5px 10px)}
 .readiness-limitation{color:#785e39}
 .readiness-warning{color:#964d46}
+
+.readiness-preparation-item{margin:10px 0;padding:10px 12px;border-left:3px solid #b8bdbb;background:#f8faf9;border-radius:7px}.readiness-preparation-item[data-confirmed=true]{border-left-color:#3785bb;background:#eef6fc}.readiness-preparation-item h5{font-size:14px;margin:0 0 6px}.readiness-preparation-item p{margin:6px 0}

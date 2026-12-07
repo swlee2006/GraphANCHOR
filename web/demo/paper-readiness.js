@@ -17,6 +17,17 @@ function applyReadingSupport(){
   const cy=eventUI.cy,value=eventUI.result;if(!cy||!value)return;
   const saved=readingSupport.run===state.run?readingSupport.value:null;
   const projection=GraphAnchorReadingOverlay.project(value,saved);readingSupport.projection=projection;
+  const slots=projection.parts.filter(p=>!p.whole&&!p.conceptIds.length);
+  slots.forEach((p,i)=>p.slotId='support-space:'+p.claim+':'+i);
+  const wanted=new Set(slots.map(p=>p.slotId)),existing=cy.nodes().filter(n=>n.data('kind')==='support-space');
+  const changed=existing.length!==slots.length||existing.some(n=>!wanted.has(n.id()));
+  if(changed){
+    existing.remove();
+    cy.add(slots.map(p=>({data:{id:p.slotId,kind:'support-space',support_claim:p.claim},position:{...cy.getElementById(p.event).position()}})));
+    cy.style().selector('node[kind="support-space"]').style({width:90,height:90,label:'',opacity:0,events:'no','overlay-opacity':0}).update();
+    arrangeReadingSources(cy,value);fitConceptMap();
+  }
+
   cy.elements().removeClass('textbook-explained textbook-explained-node paper-content-node');
   const paperIds=new Set(value.claims.flatMap(c=>c.focus_node_ids));
   cy.nodes().filter(n=>n.data('kind')==='concept'&&paperIds.has(n.id())).addClass('paper-content-node');
@@ -31,7 +42,7 @@ function applyReadingSupport(){
       .selector('node.textbook-explained-node').style({'background-color':'#5d9fcd','border-color':'#2f80bd','border-width':2}).update();
   }
   eventLegend.replaceChildren();
-  for(const [color,label] of [['#d99a99','논문의 핵심 내용'],['#5d9fcd','교과서가 설명하는 부분']]){
+  for(const [color,label] of [['#d99a99','논문의 핵심 내용'],['#5d9fcd','교과서 설명 · 원 안의 글자는 설명 유형']]){
     const span=el('span'),mark=el('b');mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
   }
   eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · 배경 검토 '+projection.reviewed+'/'+value.claims.length+'개'+(projection.pending?' · 미완료 '+projection.pending+'개: 파란색이 없다는 이유로 준비 부족을 판단하지 마세요.':' · 파란 구역은 확인된 설명이며, 구역의 크기는 설명 비율이 아닙니다.');
@@ -135,6 +146,21 @@ function readinessQuotedParts(unit){
 function renderReadinessUnit(unit){
   const card=el('article',undefined,'readiness-knowledge');card.dataset.status=unit.coverage.status;card.dataset.knowledgeId=unit.id;
   card.append(el('h4',unit.coverage.status==='pending'&&unit.background_review_completed?'검토 후 판단 보류':readinessLabels[unit.coverage.status]),readinessQuotedParts(unit));
+  const typeLabels={definition:'정의',property:'속성',mechanism:'기전',procedure:'절차',observation:'관찰',comparison:'비교',model_principle:'원리',recommendation:'제안'};
+  if(unit.preparation?.length){
+    const prep=el('section',undefined,'readiness-preparation');prep.append(el('h4','읽기 전에 확인할 배경'));
+    prep.append(el('small','파란 원은 아래 배경 질문에 대한 교과서 설명입니다. 논문의 새 결과까지 설명한다는 뜻은 아닙니다.'));
+    for(const r of unit.preparation){
+      const item=el('article',undefined,'readiness-preparation-item');item.dataset.preparationId=r.id;
+      item.append(el('h5',(typeLabels[r.knowledge_type]||'배경')+' · '+r.label),el('p',r.question));
+      if(r.status==='confirmed'&&r.source){
+        item.dataset.confirmed='true';item.append(el('p',r.explanation),el('p','여기까지는 설명하지 않습니다: '+r.limitation,'readiness-limitation'));
+        const evidence=el('details');evidence.append(el('summary','교과서 근거와 위치'),el('blockquote',r.source.quote),el('small',r.source.heading_path.join(' → ')),readinessSourceLink('base',r.source.pdf_page,'교과서 원문 확인'));item.append(evidence);
+      }else item.append(el('p','검색 후보에서 설명을 확정하지 못했습니다. 교과서에 없다는 뜻은 아닙니다.','readiness-limitation'));
+      prep.append(item);
+    }
+    card.prepend(prep);
+  }
   const novelty=unit.types.some(t=>['observation','comparison','recommendation'].includes(t));
   if(novelty)card.append(el('small','논문의 새 결과·비교·제안은 읽으며 배울 내용입니다. 설명 미확인이 곧 준비 부족을 뜻하지 않습니다.'));
   for(const row of unit.coverage.covered){

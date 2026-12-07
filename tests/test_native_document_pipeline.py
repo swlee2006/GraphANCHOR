@@ -42,6 +42,26 @@ class NativePipelineTests(unittest.TestCase):
         self.assertEqual(system, RELATION_SYSTEM)
         return dict(relations=[dict(pair_id=p["id"], type="none", direction="none", evidence_left="", evidence_right="", explanation="") for p in payload["pairs"]])
 
+    def test_prepared_background_does_not_repeat_legacy_textbook_D_or_E(self):
+        from native_document_pipeline import prepare_textbook
+        with tempfile.TemporaryDirectory() as tmp:
+            run=Path(tmp);(run/'inputs').mkdir();(run/'inputs/textbook.pdf').write_bytes(b'fixture')
+            stages=[]
+            def stage(name,action):stages.append(name);return action()
+            with patch('prepared_background.execute',return_value=dict(requests=0)),patch('shared_textbook_background.execute') as legacy,patch('shared_textbook_background.prepare_initial_map') as extra:
+                prepare_textbook(run,stage,resume=True)
+            self.assertEqual(stages,['prepared_background']);legacy.assert_not_called();extra.assert_not_called()
+
+    def test_preparation_failure_keeps_old_analysis_available_and_marks_unassessed(self):
+        from native_document_pipeline import prepare_textbook
+        with tempfile.TemporaryDirectory() as tmp:
+            run=Path(tmp);(run/'inputs').mkdir();(run/'inputs/textbook.pdf').write_bytes(b'fixture')
+            with patch('prepared_background.execute',side_effect=ValueError('unsupported catalog')),patch('shared_textbook_background.execute') as legacy,patch('shared_textbook_background.prepare_initial_map') as extra:
+                prepare_textbook(run,lambda name,action:action())
+            legacy.assert_called_once_with(run,review_all=False);extra.assert_called_once_with(run)
+            status=json.loads((run/'analysis/prepared_background/unavailable.json').read_text())
+            self.assertEqual(status['policy'],'background_unassessed_not_absent')
+
     def test_full_pdf_reaches_the_map_without_PURE_and_unreviewed_is_not_absence(self):
         import fitz
         with tempfile.TemporaryDirectory() as tmp:

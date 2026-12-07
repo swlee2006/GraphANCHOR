@@ -206,6 +206,10 @@ def snapshot(run):
                       background_review_completed=bool(goals.get(k) and (goals[k]["coverage"]["status"]!="not_reviewed" or goals[k]["coverage"].get("review_completed"))),
                       explorer_event_id=next((eid for eid in u["event_ids"] if eid in eligible), None))
                  for k, u in inv["units"].items()]
+    from prepared_background import read_prepared
+    prepared = read_prepared(run) if inv.get("textbook_valid", False) else {}
+    for unit in knowledge:
+        unit["preparation"] = [r for r in prepared.get("requirements", []) if r["target"] == unit["id"]]
     by_id = {u["id"]: u for u in knowledge}
     paragraphs = []
     for p in inv["paragraphs"]:
@@ -238,7 +242,7 @@ def snapshot(run):
                  for e in flow.get("relations", [])]
     return dict(version=VERSION, status="complete" if flow_state == "complete" else "partial" if flow else "outline",
                 source_key=inv["source_key"], title=inv["title"], sections=sections, paragraphs=paragraphs,
-                knowledge=knowledge, relations=relations, flow_status=flow_state,retrieval_review=retrieval_review_state(run),
+                knowledge=knowledge, preparation=dict(counts=prepared.get("counts", {}), policy=prepared.get("policy")), relations=relations, flow_status=flow_state,retrieval_review=retrieval_review_state(run),
                 analysis=dict(paragraphs=len(paragraphs), extraction=dict(Counter(p["extraction"] for p in paragraphs)),
                               summarized=len(summaries), knowledge_units=len(knowledge),
                               background_reviewed=sum(u["coverage"]["status"] not in {"pending", "failed"} for u in knowledge),

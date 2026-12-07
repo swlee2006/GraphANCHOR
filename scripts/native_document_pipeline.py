@@ -37,19 +37,7 @@ def analyze(run, stage, resume=False):
             analysis / "event_progress.json", counts["paper"], 0, "none", context_mode="off", full_document=True,seed_cache=seed,timeout=600))
         write_json(event_pointer, dict(directory=relative))
     write_json(analysis / "event_status.json", dict(status="complete", provider="qwen", preview_ready=True))
-    if (run / "inputs/textbook.pdf").is_file() and not (resume and (analysis/"document_background/summary.json").is_file()):
-        from shared_textbook_background import execute
-        try:
-            stage("shared_textbook_and_E", lambda: execute(run,review_all=False))
-            (analysis / "document_background/unavailable.json").unlink(missing_ok=True)
-        except Exception as exc:
-            # A missing/unsupported index or failed retrieval cannot erase the paper
-            # graph or be reported as missing textbook knowledge.
-            atomic_json(analysis / "document_background/unavailable.json", dict(status="failed",
-                error_type=type(exc).__name__, policy="background_unassessed_not_absent"))
-    if (run / "inputs/textbook.pdf").is_file():
-        from shared_textbook_background import prepare_initial_map
-        stage("initial_map_background", lambda: prepare_initial_map(run))
+    prepare_textbook(run,stage,resume)
     # The integrated map consumes saved D/E directly. Whole-document prose
     # synthesis remains available through the explicit flow-analysis endpoint.
     from run_reading_questions import execute as prepare_questions
@@ -58,6 +46,26 @@ def analyze(run, stage, resume=False):
     except Exception as exc:
         write_json(analysis / "reading_questions_status.json", dict(status="failed", error_type=type(exc).__name__))
 
+
+def prepare_textbook(run,stage,resume=False):
+    run=Path(run);analysis=run/"analysis"
+    if (run / "inputs/textbook.pdf").is_file():
+        from prepared_background import execute as prepare_background
+        try:
+            stage("prepared_background", lambda: prepare_background(run))
+            (analysis / "prepared_background/unavailable.json").unlink(missing_ok=True)
+        except Exception as exc:
+            atomic_json(analysis / "prepared_background/unavailable.json", dict(status="failed",
+                error_type=type(exc).__name__, policy="background_unassessed_not_absent"))
+            # Keep the established D/E path available when source-bound preparation fails.
+            from shared_textbook_background import execute, prepare_initial_map
+            try:
+                if not (resume and (analysis/"document_background/summary.json").is_file()):
+                    stage("shared_textbook_and_E", lambda: execute(run,review_all=False))
+                stage("initial_map_background", lambda: prepare_initial_map(run))
+            except Exception as fallback:
+                atomic_json(analysis / "document_background/unavailable.json", dict(status="failed",
+                    error_type=type(fallback).__name__, policy="background_unassessed_not_absent"))
 
 def pipeline(args):
     """Only uploads select this branch; it has no PURE environment requirement."""

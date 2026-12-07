@@ -28,7 +28,7 @@ def find_catalog(run):
         if (candidate/"catalog_manifest.json").exists():return candidate
     manifest=json.loads((run/"analysis/bundle/run_manifest.json").read_text(encoding="utf-8"))
     prepared=Path(manifest["inputs"]["base"].get("prepared") or run/"analysis/work/base_prepared")
-    candidates=[prepared.parent/"textbook_catalog",ROOT/"outputs/biology_case/campbell_structure_v3/catalog"]
+    candidates=[run/"analysis/prepared_background/catalog",run/"analysis/document_background/catalog",prepared.parent/"textbook_catalog",ROOT/"outputs/biology_case/campbell_structure_v3/catalog"]
     expected=manifest.get("metadata",{}).get("textbook_sha256")
     for catalog in candidates:
         path=catalog/"catalog_manifest.json"

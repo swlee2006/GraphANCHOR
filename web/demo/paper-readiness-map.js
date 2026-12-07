@@ -9,8 +9,16 @@ window.GraphAnchorReadingOverlay=(()=>{
     for(const claim of graph.claims){
       const unit=units.get(claim.proposition_id);
       const valid=unit&&unit.quote===claim.quote;
-      claims.push({id:claim.event_id,status:valid?unit.coverage.status:'pending',reviewed:valid&&(unit.background_review_completed??!['pending','failed'].includes(unit.coverage.status)),types:unit?.types||[]});
+      claims.push({id:claim.event_id,status:valid?unit.coverage.status:'pending',reviewed:valid&&(unit.preparation?.length>0||(unit.background_review_completed??!['pending','failed'].includes(unit.coverage.status))),types:unit?.types||[]});
       if(!valid)continue;
+      // A reviewed foundation is local to its claim, not proof of the novel relation.
+      for(const r of unit.preparation||[]){
+        if(r.status!=='confirmed'||!r.source?.quote||!unit.quote.includes(r.anchor)||r.target!==unit.id)continue;
+        const literalRoles=claim.member_event_ids.flatMap(id=>events.get(id)?.arguments||[]).filter(a=>a.text.trim().toLowerCase()===r.label.trim().toLowerCase());
+        const concepts=[...new Set(literalRoles.flatMap(a=>a.concept_ids||[]))];
+        parts.push({claim:claim.event_id,event:claim.event_id,text:r.label,whole:false,role:'background_requirement',types:[r.knowledge_type],conceptIds:concepts,edgeIds:[],anchored:concepts.length>0,
+          preparationId:r.id,source:r.source,explanation:r.explanation,limitation:r.limitation});
+      }
       for(const row of unit.coverage.covered||[])for(const part of row.target_parts||[]){
         const event=events.get(part.event_id);
         if(!event||!claim.member_event_ids.includes(part.event_id)||event.quote!==unit.quote||!part.text||!unit.quote.includes(part.text))continue;
@@ -21,7 +29,9 @@ window.GraphAnchorReadingOverlay=(()=>{
         const edges=graph.edges.filter(e=>e.kind==='argument'&&e.event_id===event.event_id&&
           (whole||e.role===part.role)&&(concepts.has(e.source)||concepts.has(e.target)));
         for(const edge of edges){if(whole||row.function==='defines_term'||row.scope==='same_scope')roleEdges.add(edge.id);if(whole)edgeIds.add(edge.id);}
-        parts.push({claim:claim.event_id,event:event.event_id,text:part.text,whole,role:part.role,function:row.function,partialScope:row.scope==='general_principle'&&row.function!=='defines_term',limitation:row.limitation,explanation:row.explanation,types:unit.types,
+        const source=unit.coverage.answers?.find(a=>a.unit?.id===row.unit_id)?.unit;
+        const sourceTypes=[...new Set((source?.frames||[]).filter(f=>(row.background_event_ids||[]).includes(f.event_id)).flatMap(f=>f.types||[]))];
+        parts.push({claim:claim.event_id,event:event.event_id,text:part.text,whole,role:part.role,function:row.function,partialScope:row.scope==='general_principle'&&row.function!=='defines_term',limitation:row.limitation,explanation:row.explanation,types:sourceTypes.length?sourceTypes:(source?.types||[]),
           // A partial assertion or modifier without a drawn concept stays a local evidence label.
           edgeIds:edges.map(e=>e.id),conceptIds:[...concepts],anchored:whole||edges.length>0});
       }
@@ -33,9 +43,30 @@ window.GraphAnchorReadingOverlay=(()=>{
     }
     return {edgeIds,nodeIds,wholeEvents,parts,claims,reviewed:claims.filter(c=>c.reviewed).length,pending:claims.filter(c=>!c.reviewed).length};
   }
+  function clearSupportSlots(cy,claims){
+    const slots=cy.nodes().filter(n=>n.data('kind')==='support-space');
+    const groups=claims.map(c=>{const ns=cy.nodes().filter(n=>c.member_event_ids.includes(n.id()));return {claim:c.event_id,nodes:ns.union(ns.connectedEdges('[kind="argument"]').connectedNodes()).union(slots.filter(n=>n.data('support_claim')===c.event_id))};});
+    const occupied=cy.nodes().filter(n=>n.data('kind')!=='support-space').map(n=>n.boundingBox({includeLabels:true}));
+    const intersects=(a,b)=>a.x1<b.x2+12&&a.x2>b.x1-12&&a.y1<b.y2+12&&a.y2>b.y1-12;
+    for(const slot of slots){
+      const original=slot.position(),half=46,box=p=>({x1:p.x-half,x2:p.x+half,y1:p.y-half,y2:p.y+half});
+      const claim=claims.find(c=>c.event_id===slot.data('support_claim'));
+      const members=cy.nodes().filter(n=>claim?.member_event_ids.includes(n.id()));
+      const own=members.union(members.connectedEdges('[kind="argument"]').connectedNodes()).union(slot).boundingBox({includeLabels:true});
+      const candidates=[original];
+      for(let ring=1;ring<=24;ring++)for(let x=-ring;x<=ring;x++)for(let y=-ring;y<=ring;y++)if(Math.max(Math.abs(x),Math.abs(y))===ring)candidates.push({x:original.x+x*110,y:original.y+y*110});
+      const ownGroup=groups.find(g=>g.claim===claim?.event_id);
+      const corners=b=>[{x:b.x1-40,y:b.y1-40},{x:b.x2+40,y:b.y1-40},{x:b.x2+40,y:b.y2+40},{x:b.x1-40,y:b.y2+40}];
+      const ownPoints=ownGroup?.nodes.filter(n=>n.id()!==slot.id()).map(n=>corners(n.boundingBox({includeLabels:true}))).flat()||[];
+      const otherPolys=groups.filter(g=>g.claim!==claim?.event_id&&!g.nodes.intersection(ownGroup.nodes).length).map(g=>hull(g.nodes.map(n=>corners(n.boundingBox({includeLabels:true}))).flat()));
+      const safe=p=>!occupied.some(b=>intersects(box(p),b))&&!otherPolys.some(poly=>window.GraphAnchorReadingOverlay.intersects(hull([...ownPoints,...corners(box(p))]),poly));
+      const inside=candidates.filter(p=>{const b=box(p);return b.x1>=own.x1&&b.x2<=own.x2&&b.y1>=own.y1&&b.y2<=own.y2;});
+      const chosen=inside.find(safe)||candidates.find(safe)||original;slot.position(chosen);occupied.push(box(chosen));
+    }
+  }
   function packClusters(cy,claims){
     const groups=claims.map((c,i)=>{const events=cy.nodes().filter(n=>c.member_event_ids.includes(n.id()));
-      return {order:i,nodes:events.union(events.connectedEdges('[kind="argument"]').connectedNodes())};});
+      return {order:i,nodes:events.union(events.connectedEdges('[kind="argument"]').connectedNodes()).union(cy.nodes().filter(n=>n.data('kind')==='support-space'&&n.data('support_claim')===c.event_id))};});
     const components=[];
     for(const group of groups){
       const matches=components.filter(c=>c.nodes.intersection(group.nodes).length);
@@ -53,25 +84,34 @@ window.GraphAnchorReadingOverlay=(()=>{
     const membership=groups.map(g=>components.findIndex(c=>c.nodes.intersection(g.nodes).length));
     // Within a connected component A may share with B and B with C while A and
     // C share nothing. Separate those unrelated hulls too, retaining source IDs and edges.
+    function translation(a,b){
+      let best=null;
+      for(const polygon of [a,b])for(let k=0;k<polygon.length;k++){
+        const p=polygon[k],q=polygon[(k+1)%polygon.length],length=Math.hypot(q.x-p.x,q.y-p.y);if(!length)continue;
+        const axis={x:-(q.y-p.y)/length,y:(q.x-p.x)/length};
+        const aa=a.map(p=>p.x*axis.x+p.y*axis.y),bb=b.map(p=>p.x*axis.x+p.y*axis.y);
+        const low=Math.min(...aa)-Math.max(...bb),high=Math.max(...aa)-Math.min(...bb);
+        if(low>=0||high<=0)return null;
+        const delta=Math.abs(low)<Math.abs(high)?-low:-high;
+        if(!best||Math.abs(delta)<best.depth)best={x:axis.x*delta,y:axis.y*delta,depth:Math.abs(delta)};
+      }
+      return best;
+    }
     let separationPasses=0;
-    for(;separationPasses<500;separationPasses++){
-      const boxes=groups.map(g=>g.nodes.boundingBox({includeLabels:true})),moves=new Map();let collisions=0;
+    for(;separationPasses<600;separationPasses++){
+      const polygons=groups.map(g=>hull(g.nodes.map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1-42,y:b.y1-42},{x:b.x2+42,y:b.y1-42},{x:b.x2+42,y:b.y2+42},{x:b.x1-42,y:b.y2+42}];}).flat()));
+      const moves=new Map();let collisions=0;
       for(let i=0;i<groups.length;i++)for(let j=0;j<i;j++){
         if(membership[i]!==membership[j]||groups[i].nodes.intersection(groups[j].nodes).length)continue;
-        const a=boxes[i],b=boxes[j],dx=Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)+80,dy=Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1)+80;
-        if(dx<=0||dy<=0)continue;collisions++;
-        const axis=dx<dy*.75||(separationPasses>60&&Math.floor(separationPasses/30)%2===1)?'x':'y';
-        const low=axis==='x'?'x1':'y1',high=axis==='x'?'x2':'y2',distance=axis==='x'?dx:dy;
-        const direction=(a[low]+a[high])<(b[low]+b[high])?-1:(a[low]+a[high])>(b[low]+b[high])?1:i<j?-1:1;
-        for(const [group,sign] of [[groups[i],direction],[groups[j],-direction]])group.nodes.forEach(n=>{
-          const move=moves.get(n.id())||{x:0,y:0,count:0};move[axis]+=sign*(distance/2+1);move.count++;moves.set(n.id(),move);
-        });
+        const delta=translation(polygons[i],polygons[j]);if(!delta)continue;collisions++;
+        const scale=Math.min(1,30/Math.max(delta.depth,1));
+        for(const [group,sign] of [[groups[i],1],[groups[j],-1]])group.nodes.forEach(n=>{const m=moves.get(n.id())||{x:0,y:0,count:0};m.x+=sign*delta.x*.52*scale;m.y+=sign*delta.y*.52*scale;m.count++;moves.set(n.id(),m);});
       }
       if(!collisions)break;
       cy.batch(()=>moves.forEach((m,id)=>{const n=cy.getElementById(id);n.position({x:n.position('x')+m.x/m.count,y:n.position('y')+m.y/m.count});}));
     }
     const parts=components.sort((a,b)=>a.order-b.order).map(c=>({...c,box:c.nodes.boundingBox({includeLabels:true})}));
-    if(parts.length<2)return {components:parts.length,separationPasses,policy:'shared_node_component_preserved'};
+    if(parts.length<2){clearSupportSlots(cy,claims);return {components:parts.length,separationPasses,policy:'shared_node_component_preserved'};}
     const gap=100,availableW=Math.max(300,cy.width()-70),availableH=Math.max(300,cy.height()-70);let best;
     // Place connected groups as complete shapes: unrelated hulls cannot overlap.
     for(let columns=1;columns<=Math.min(parts.length,4);columns++){
@@ -83,6 +123,7 @@ window.GraphAnchorReadingOverlay=(()=>{
     }
     let x=0;
     cy.batch(()=>{for(const slot of best.slots){for(const {part,y} of slot.items){const dx=x-part.box.x1,dy=y-part.box.y1;part.nodes.forEach(n=>n.position({x:n.position('x')+dx,y:n.position('y')+dy}));}x+=slot.width+gap;}});
+    clearSupportSlots(cy,claims);
     return {components:parts.length,separationPasses,policy:'pack_shared_node_components_with_hull_clearance',gap};
   }
   function intersects(a,b){

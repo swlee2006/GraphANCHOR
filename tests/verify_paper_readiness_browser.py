@@ -21,6 +21,8 @@ def integrated_fixture():
         nodes.extend([dict(id=eid,event_id=eid,kind='event',source='paper',label='supports'),dict(id=cid,kind='concept',source='paper',label=term,size=32,core_node_ids=[],paper_event_ids=[eid]),dict(id=oid,kind='concept',source='paper',label='memory',size=32,core_node_ids=[],paper_event_ids=[eid])])
         pair=[dict(id='synthetic-edge-'+str(i)+'a',source=cid,target=eid,kind='argument',event_id=eid,role='ARG0',label=''),dict(id='synthetic-edge-'+str(i)+'b',source=eid,target=oid,kind='argument',event_id=eid,role='ARG1',label='')];edges.extend(pair)
         claims.append(dict(event_id=eid,proposition_id=unit['id'],quote=quote,number=i+1,member_event_ids=[eid],paper_event_ids=[eid],background_event_ids=[],focus_node_ids=[eid,cid,oid],focus_edge_ids=[e['id'] for e in pair],background_count=0,selection_basis={}))
+    unit=saved['knowledge'][0]
+    unit['preparation']=[dict(id='synthetic-preparation',target=unit['id'],status='confirmed',anchor=unit['quote'],label='Recall task conditions',question='What are recall task conditions?',knowledge_type='procedure',explanation='가상 교과서가 과제의 절차를 설명합니다.',limitation='이 논문의 새로운 결과는 설명하지 않습니다.',source=dict(quote='Synthetic textbook passage about recall task conditions.',pdf_page=1,heading_path=['Synthetic chapter']))]
     graph=dict(status='complete',revision='synthetic-only',target='',nodes=nodes,edges=edges,events=events,claims=claims,paths=[],definitions={},gap_count=0,
         background_relations=dict(links=[],target_ids=[]),explanation_plan=dict(limitations=[]),selection_summary=dict(available_sentences=len(claims)),
         manifest=dict(models=dict(model='synthetic fixture',archive_sha256='0'*64),counts={},limitations=['Synthetic UI data only.'],selection={},seconds=0),
@@ -50,6 +52,10 @@ def main():
         assert not page.locator('#readiness-tab').count(), 'No separate readiness tab'
         page.evaluate("document.getElementById('graph-title').textContent='[가상 예시] 통합 명제 지도';const caption=document.createElement('h2');caption.textContent='[가상 예시] 통합 명제 지도';eventScreen.prepend(caption)")
         assert page.evaluate("eventUI.supportAreaHits.some(r=>r.filled && r.part.function==='explains_mechanism')")
+        assert page.evaluate("eventUI.supportAreaHits.some(h=>h.bubble&&h.part.preparationId==='synthetic-preparation'&&h.part.types.includes('procedure'))"), 'Unmapped preparation is a typed blue circle'
+        assert page.evaluate("(()=>{const h=eventUI.supportAreaHits.find(h=>h.part.preparationId==='synthetic-preparation');return selectReadingBackgroundArea({x:(h.box.x1+h.box.x2)/2,y:(h.box.y1+h.box.y2)/2});})()")
+        assert page.locator('[data-preparation-id=synthetic-preparation] details').get_attribute('open') is not None
+        page.locator('#reading-support-overview').click()
         positions=page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
         for _ in range(2):page.locator('#reading-support-overlay').click()
         assert positions==page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
@@ -58,9 +64,9 @@ def main():
         first.click();page.wait_for_selector('#reading-support-evidence')
         assert page.locator('#concept-selected-sentence [data-support=covered]').count()
         assert page.evaluate('eventUI.focusClaim===eventUI.result.claims[0].event_id')
-        page.locator('#reading-support-evidence summary',has_text='교과서 근거와 위치').click()
+        page.locator('#reading-support-evidence summary',has_text='교과서 근거와 위치').first.click()
         assert page.locator('#reading-support-evidence blockquote').count()
-        assert page.locator('#reading-support-evidence a',has_text='교과서 원문 확인').get_attribute('href').endswith('source=base#page=1')
+        assert page.locator('#reading-support-evidence a',has_text='교과서 원문 확인').first.get_attribute('href').endswith('source=base#page=1')
         assert page.locator('#reading-support-evidence').get_by_text('남는 부분:',exact=False).count()
         page.locator('#event-workspace').screenshot(path=str(args.output/'detail-synthetic.png'))
         # A defined participant never turns its predicate/relation blue.
@@ -75,7 +81,7 @@ def main():
         assert all(checks.values()),checks
         assert page.evaluate("""(()=>{const graph=structuredClone(eventUI.result),saved=structuredClone(readingSupport.value);
           const unit=saved.knowledge[0];unit.coverage.covered=[{target_parts:[{text:'after a delay',role:'ARGM-TMP',event_id:graph.events[0].event_id}],function:'qualifies',scope:'same_scope'}];
-          const part=GraphAnchorReadingOverlay.project(graph,saved).parts.find(p=>p.claim===graph.claims[0].event_id);
+          const part=GraphAnchorReadingOverlay.project(graph,saved).parts.find(p=>p.claim===graph.claims[0].event_id&&p.function==='qualifies');
           return part && !part.anchored && part.function==='qualifies' && part.edgeIds.length===0;
         })()"""), 'A condition absent from graph nodes stays an evidence annotation'
 

@@ -89,10 +89,10 @@ def build_index(pdf,catalog,folder):
     return database
 
 
-def search(con,query,kind,limit=30):
+def search(con,query,kind,limit=30,require_all=False):
     terms=list(dict.fromkeys(w for w in re.findall(r"[A-Za-z][A-Za-z0-9-]{2,}",query.lower()) if w not in ENGLISH_STOP_WORDS))
     if not terms:return []
-    expression=" OR ".join('"'+w+'"' for w in terms[:50])
+    expression=(" AND " if require_all else " OR ").join('"'+w+'"' for w in terms[:50])
     rows=con.execute("SELECT docs.*,bm25(search,0,0,1,2) AS distance FROM search JOIN docs ON docs.id=search.id WHERE search MATCH ? AND docs.kind=? ORDER BY distance,docs.id LIMIT ?",(expression,kind,limit)).fetchall()
     return [dict(r,extra=json.loads(r["extra"])) for r in rows
             if not (kind=="body" and re.search(r"(?:^| > )(?:References|Bibliography|Answer Key)(?:$| > )",r["heading"],re.I))]
