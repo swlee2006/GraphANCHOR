@@ -385,5 +385,5 @@
     }
   ],
   "baseline": "Actual previous public UI and preserved v6 results; layout was not deliberately degraded.",
-  "editorial_review": "Four source-bound narrowings of model interpretations; raw reports preserved; rejected answers never promoted."
+  "editorial_review": "Five source-bound narrowings of model interpretations; raw reports preserved; rejected answers never promoted."
 }
