@@ -3,7 +3,7 @@
 // Exact-ID, exact-source projection. Shared concepts do not transfer support.
 window.GraphAnchorReadingOverlay=(()=>{
   function project(graph,saved){
-    const edgeIds=new Set(),nodeIds=new Set(),wholeEvents=new Set(),roleEdges=new Set(),parts=[],claims=[];
+    const edgeIds=new Set(),nodeIds=new Set(),wholeEvents=new Set(),roleEdges=new Set(),facetNodeIds=new Set(),facetEvents=new Map(),parts=[],claims=[];
     const events=new Map(graph.events.map(e=>[e.event_id,e]));
     const units=new Map((saved?.knowledge||[]).map(u=>[u.id,u]));
     for(const claim of graph.claims){
@@ -13,10 +13,30 @@ window.GraphAnchorReadingOverlay=(()=>{
       if(!valid)continue;
       // A reviewed foundation is local to its claim, not proof of the novel relation.
       for(const r of unit.preparation||[]){
-        if(r.status!=='confirmed'||!r.source?.quote||!unit.quote.includes(r.anchor)||r.target!==unit.id)continue;
-        const literalRoles=claim.member_event_ids.flatMap(id=>events.get(id)?.arguments||[]).filter(a=>a.text.trim().toLowerCase()===r.label.trim().toLowerCase());
-        const concepts=[...new Set(literalRoles.flatMap(a=>a.concept_ids||[]))];
+        if(!['confirmed','partial'].includes(r.status)||!r.source?.quote||!unit.quote.includes(r.anchor)||r.target!==unit.id||(r.target_span&&!unit.quote.includes(r.target_span)))continue;
+        const normalize=text=>(text||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+        const localEvents=claim.member_event_ids.map(id=>events.get(id)).filter(Boolean);
+        const localConcepts=new Set(localEvents.flatMap(e=>e.arguments.flatMap(a=>a.concept_ids||[])));
+        const supportedNames=new Set([r.label,r.target_span].filter(Boolean).map(normalize));
+        const wordForm=text=>normalize(text).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+        const topicWords=new Set(wordForm(r.label).split(' ')),span=' '+wordForm(r.target_span)+' ';
+        const concepts=graph.nodes.filter(n=>{
+          if(n.kind!=='concept'||!localConcepts.has(n.id))return false;
+          const name=wordForm(n.label);
+          // This is positioning of an already reviewed facet, not evidence by keywords.
+          return supportedNames.has(normalize(n.label))||(r.target_span&&span.includes(' '+name+' ')&&name.split(' ').every(w=>topicWords.has(w)));
+        }).map(n=>n.id);
+        for(const id of concepts){const uses=facetEvents.get(id)||new Set();
+          for(const e of graph.edges)if(e.kind==='argument'&&claim.member_event_ids.includes(e.event_id)&&(e.source===id||e.target===id))uses.add(e.event_id);
+          facetEvents.set(id,uses);
+        }
+        // Exact supported concept labels can live inside a longer D argument. Match
+        // within the selected claim, not by whole-role string equality or globally.
+        if(r.status==='confirmed'&&r.intent==='what'&&r.relation==='defines')for(const id of concepts){
+          for(const e of graph.edges)if(e.kind==='argument'&&claim.member_event_ids.includes(e.event_id)&&(e.source===id||e.target===id))roleEdges.add(e.id);
+        }
         parts.push({claim:claim.event_id,event:claim.event_id,text:r.label,whole:false,role:'background_requirement',types:[r.knowledge_type],conceptIds:concepts,edgeIds:[],anchored:concepts.length>0,
+          partialScope:r.status==='partial'||(r.scope==='general_principle'&&r.relation!=='defines'),intent:r.intent,function:r.relation,
           preparationId:r.id,source:r.source,explanation:r.explanation,limitation:r.limitation});
       }
       for(const row of unit.coverage.covered||[])for(const part of row.target_parts||[]){
@@ -40,8 +60,9 @@ window.GraphAnchorReadingOverlay=(()=>{
     for(const node of graph.nodes.filter(n=>n.kind==='concept')){
       const usage=graph.edges.filter(e=>e.kind==='argument'&&(e.source===node.id||e.target===node.id)&&events.get(e.event_id)?.source==='paper');
       if(usage.length&&usage.every(e=>roleEdges.has(e.id)))nodeIds.add(node.id);
+      if(usage.length&&usage.every(e=>facetEvents.get(node.id)?.has(e.event_id)))facetNodeIds.add(node.id);
     }
-    return {edgeIds,nodeIds,wholeEvents,parts,claims,reviewed:claims.filter(c=>c.reviewed).length,pending:claims.filter(c=>!c.reviewed).length};
+    return {edgeIds,nodeIds,facetNodeIds,wholeEvents,parts,claims,reviewed:claims.filter(c=>c.reviewed).length,pending:claims.filter(c=>!c.reviewed).length};
   }
   function clearSupportSlots(cy,claims){
     const slots=cy.nodes().filter(n=>n.data('kind')==='support-space');

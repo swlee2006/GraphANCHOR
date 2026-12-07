@@ -79,6 +79,21 @@ def main():
           target.quote+=' changed';const stale=project(graph,saved).parts.every(p=>p.claim!==graph.claims[0].event_id);
           return {shared,stale};})()""")
         assert all(checks.values()),checks
+        adaptive=page.evaluate("""(()=>{const graph=structuredClone(eventUI.result),saved=structuredClone(readingSupport.value),project=GraphAnchorReadingOverlay.project;
+          const c=graph.claims[0],u=saved.knowledge[0],event=graph.events[0],node=graph.nodes.find(n=>n.id==='synthetic-concept-0');
+          c.quote=u.quote=event.quote='The system provides adaptive immunity against invading nucleic acids.';
+          event.arguments[0].text='adaptive immunity against invading nucleic acids';node.label='adaptive immunity';
+          u.coverage.covered=[];u.preparation=[{id:'functional-immunity',target:u.id,status:'confirmed',intent:'what',relation:'defines',anchor:'adaptive immunity',target_span:'adaptive immunity against invading nucleic acids',label:'Adaptive vs innate immunity',knowledge_type:'property',source:{quote:'Synthetic source: specificity and acquired memory.'}}];
+          const correct=project(graph,saved),mapped=correct.parts.some(p=>p.preparationId==='functional-immunity'&&p.conceptIds.includes(node.id));
+          const localBlue=correct.nodeIds.has(node.id),noPredicate=!correct.nodeIds.has(event.event_id)&&!graph.edges.some(e=>e.event_id===event.event_id&&correct.edgeIds.has(e.id));
+          const shared=structuredClone(graph.edges[0]);shared.id='another-immunity-usage';shared.event_id=graph.events[1].event_id;graph.edges.push(shared);
+          const guarded=!project(graph,saved).nodeIds.has(node.id)&&!project(graph,saved).facetNodeIds.has(node.id);graph.edges.pop();
+          u.preparation[0].status='needs_review';const pending=!project(graph,saved).parts.some(p=>p.claim===c.event_id)&&!project(graph,saved).nodeIds.has(node.id);
+          u.preparation[0].status='partial';u.preparation[0].relation='provides_principle';const partial=project(graph,saved).parts.some(p=>p.partialScope&&p.conceptIds.includes(node.id))&&project(graph,saved).facetNodeIds.has(node.id);
+          u.preparation[0].target_span='not in this paper';const foreign=!project(graph,saved).parts.some(p=>p.claim===c.event_id);
+          return {mapped,localBlue,noPredicate,guarded,pending,partial,foreign};})()""")
+        assert all(adaptive.values()),adaptive
+
         assert page.evaluate("""(()=>{const graph=structuredClone(eventUI.result),saved=structuredClone(readingSupport.value);
           const unit=saved.knowledge[0];unit.coverage.covered=[{target_parts:[{text:'after a delay',role:'ARGM-TMP',event_id:graph.events[0].event_id}],function:'qualifies',scope:'same_scope'}];
           const part=GraphAnchorReadingOverlay.project(graph,saved).parts.find(p=>p.claim===graph.claims[0].event_id&&p.function==='qualifies');

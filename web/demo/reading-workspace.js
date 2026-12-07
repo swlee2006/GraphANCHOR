@@ -536,7 +536,7 @@ function installClaimHighlights(cy,value){
           }else{
             const n=cy.getElementById(part.slotId);if(!n.length)continue;
             const center=n.renderedPosition(),radius=Math.max(3,Math.min(28,32*cy.zoom()));
-            context.beginPath();context.arc(center.x,center.y,radius,0,Math.PI*2);context.fillStyle='#d8eafa';context.fill();context.strokeStyle='#4186b8';context.lineWidth=1.4;context.stroke();
+            context.beginPath();context.arc(center.x,center.y,radius,0,Math.PI*2);context.fillStyle='#d8eafa';context.fill();context.strokeStyle='#4186b8';context.lineWidth=1.4;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
             const type=part.types.find(t=>labels[t])||'property';context.font='600 '+Math.min(11,radius*.8)+'px Segoe UI, Malgun Gothic, sans-serif';context.textAlign='center';context.fillStyle='#235e89';if(radius>=10)context.fillText(labels[type],center.x,center.y+4);context.textAlign='left';
             eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:center.x-radius,y1:center.y-radius,x2:center.x+radius,y2:center.y+radius},filled:true,bubble:true});
             continue;

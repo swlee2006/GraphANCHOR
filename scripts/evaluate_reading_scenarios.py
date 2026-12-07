@@ -22,6 +22,9 @@ def inspect(page):
         background_reviewed:readingSupport.projection.reviewed,background_pending:readingSupport.projection.pending,
         minimum_label_font_px:Math.min(...labels.map(n=>parseFloat(n.style('font-size'))*cy.zoom())),
         full_assertions_colored:readingSupport.projection.wholeEvents.size,
+        question_intents:(readingSupport.value.knowledge||[]).flatMap(u=>u.preparation||[]).reduce((a,r)=>(a[r.intent||'legacy_definition']=(a[r.intent||'legacy_definition']||0)+1,a),{}),
+        supported_knowledge_types:(readingSupport.value.knowledge||[]).flatMap(u=>u.preparation||[]).filter(r=>['confirmed','partial'].includes(r.status)).reduce((a,r)=>(a[r.knowledge_type]=(a[r.knowledge_type]||0)+1,a),{}),
+        grounded_adaptive_immunity:(()=>{const n=eventUI.result.nodes.find(n=>n.kind==='concept'&&n.label.toLowerCase()==='adaptive immunity');return !!n&&(readingSupport.projection.nodeIds.has(n.id)||readingSupport.projection.facetNodeIds?.has(n.id)||readingSupport.projection.parts.some(p=>p.conceptIds.includes(n.id)));})(),
         prepared_bubbles:eventUI.supportAreaHits.filter(h=>h.bubble&&h.part.preparationId).length,
         bubble_collisions:eventUI.supportAreaHits.filter(h=>h.bubble).filter((a,i,all)=>all.slice(0,i).some(b=>Math.min(a.box.x2,b.box.x2)>Math.max(a.box.x1,b.box.x1)&&Math.min(a.box.y2,b.box.y2)>Math.max(a.box.y1,b.box.y1))).length,
         bubble_node_overlaps:eventUI.supportAreaHits.filter(h=>h.bubble).filter(a=>cy.nodes().filter(n=>n.data('kind')!=='support-space').some(n=>{const b=n.renderedBoundingBox({includeLabels:true});return Math.min(a.box.x2,b.x2)>Math.max(a.box.x1,b.x1)&&Math.min(a.box.y2,b.y2)>Math.max(a.box.y1,b.y1);})).length};
@@ -30,7 +33,7 @@ def inspect(page):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--before-url',default='http://127.0.0.1:8765');parser.add_argument('--after-url',default='http://127.0.0.1:8766')
-    parser.add_argument('--output',type=Path,default=ROOT/'outputs/readiness_refinement_v2/scenario_evaluation');parser.add_argument('--chrome',default='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    parser.add_argument('--preserve-baseline-ui',action='store_true',help='Compare the actual saved baseline UI');parser.add_argument('--output',type=Path,default=ROOT/'outputs/readiness_refinement_v2/scenario_evaluation');parser.add_argument('--chrome',default='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
     args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True);records=[]
     module=(ROOT/'web/demo/paper-readiness-map.js').read_text();baseline=module.replace('packClusters,intersects','packClusters:()=>({policy:"previous_node_only_layout"}),intersects')
     with sync_playwright() as p:
@@ -45,7 +48,7 @@ def main():
                     if route.request.method=='POST':posts.append(route.request.url);route.abort()
                     else:route.continue_()
                 page.route('**/api/**',guard)
-                if label=='before':
+                if label=='before' and not args.preserve_baseline_ui:
                     page.route('**/assets/paper-readiness-map.js',lambda route:route.fulfill(body=baseline,content_type='application/javascript'))
                     old_regions=(ROOT/'web/demo/reading-workspace.js').read_text().replace('const pad=Math.min(16,4+12*cy.zoom()),all=[];','const pad=16,all=[];')
                     page.route('**/assets/reading-workspace.js',lambda route:route.fulfill(body=old_regions,content_type='application/javascript'))
@@ -62,11 +65,12 @@ def main():
                     if card.count():
                         task['prepared_backgrounds']=card.locator('[data-confirmed=true]').count();task['status']=card.get_attribute('data-status');task['explained_spans']=page.locator('#concept-selected-sentence [data-support=covered]').count()
                         task['limitations_visible']=card.locator('.readiness-limitation').count()>0
+                        task['source_to_target_bridges']=card.locator('.readiness-bridge').count()
                         evidence=card.locator('[data-confirmed=true] details, details').first
                         task['textbook_evidence_available']=evidence.count()>0
                         if evidence.count():
                             evidence.locator('summary').click()
-                            task['source_quote_visible']=evidence.locator('blockquote').is_visible()
+                            quotes=evidence.locator('blockquote');task['source_quote_count']=quotes.count();task['source_quote_visible']=quotes.count()>0 and all(quotes.nth(i).is_visible() for i in range(quotes.count()))
                             task['pdf_link_available']=evidence.get_by_role('link',name='교과서 원문 확인').count()>0
                             task['clicks_to_textbook_quote']=2
                         page.screenshot(path=str(folder/(label+'-selected-evidence.png')),full_page=True)

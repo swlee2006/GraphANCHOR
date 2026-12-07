@@ -7,51 +7,42 @@
       "method": "Simulated tasks by the developer, not participants. Sentence selection uses visible text, not a known evidence ID.",
       "before": {
         "overview": {
-          "unrelated_cluster_overlaps": 5,
-          "overlapping_pairs": [
-            [
-              3,
-              2
-            ],
-            [
-              4,
-              1
-            ],
-            [
-              4,
-              2
-            ],
-            [
-              5,
-              1
-            ],
-            [
-              5,
-              4
-            ]
-          ],
+          "unrelated_cluster_overlaps": 0,
+          "overlapping_pairs": [],
           "core_claims": 5,
-          "regions": 1,
-          "filled_regions": 1,
+          "regions": 7,
+          "filled_regions": 7,
           "background_reviewed": 5,
           "background_pending": 0,
-          "minimum_label_font_px": 10.262939385552173,
+          "minimum_label_font_px": 10.778301886792454,
           "full_assertions_colored": 0,
-          "prepared_bubbles": 0,
+          "question_intents": {
+            "legacy_definition": 11
+          },
+          "supported_knowledge_types": {
+            "definition": 5
+          },
+          "grounded_adaptive_immunity": false,
+          "prepared_bubbles": 5,
           "bubble_collisions": 0,
           "bubble_node_overlaps": 0,
-          "load_seconds": 1.294
+          "load_seconds": 1.103
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
-          "selected_font_px": 15.8,
-          "prepared_backgrounds": 0,
-          "status": "pending",
+          "selected_font_px": 18.89,
+          "prepared_backgrounds": 1,
+          "status": "unconfirmed",
           "explained_spans": 0,
           "limitations_visible": true,
-          "textbook_evidence_available": false,
+          "source_to_target_bridges": 0,
+          "textbook_evidence_available": true,
+          "source_quote_count": 1,
+          "source_quote_visible": true,
+          "pdf_link_available": true,
+          "clicks_to_textbook_quote": 2,
           "background_expansion_stays_in_map": true,
           "unexpected_model_requests": 0,
           "page_errors": [],
@@ -63,27 +54,42 @@
           "unrelated_cluster_overlaps": 0,
           "overlapping_pairs": [],
           "core_claims": 5,
-          "regions": 7,
-          "filled_regions": 7,
+          "regions": 10,
+          "filled_regions": 10,
           "background_reviewed": 5,
           "background_pending": 0,
-          "minimum_label_font_px": 10.778301886792454,
+          "minimum_label_font_px": 10.623946037099493,
           "full_assertions_colored": 0,
-          "prepared_bubbles": 5,
+          "question_intents": {
+            "compare": 4,
+            "how": 4,
+            "why": 1,
+            "what": 2
+          },
+          "supported_knowledge_types": {
+            "model_principle": 1,
+            "definition": 4,
+            "property": 2,
+            "comparison": 1
+          },
+          "grounded_adaptive_immunity": false,
+          "prepared_bubbles": 7,
           "bubble_collisions": 0,
           "bubble_node_overlaps": 0,
-          "load_seconds": 1.793
+          "load_seconds": 1.062
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
           "selected_font_px": 18.89,
-          "prepared_backgrounds": 1,
+          "prepared_backgrounds": 2,
           "status": "unconfirmed",
           "explained_spans": 0,
           "limitations_visible": true,
+          "source_to_target_bridges": 2,
           "textbook_evidence_available": true,
+          "source_quote_count": 1,
           "source_quote_visible": true,
           "pdf_link_available": true,
           "clicks_to_textbook_quote": 2,
@@ -95,13 +101,26 @@
             "unrelated_cluster_overlaps": 0,
             "overlapping_pairs": [],
             "core_claims": 12,
-            "regions": 7,
-            "filled_regions": 7,
+            "regions": 10,
+            "filled_regions": 10,
             "background_reviewed": 12,
             "background_pending": 0,
-            "minimum_label_font_px": 2.25,
+            "minimum_label_font_px": 2.7369578852002046,
             "full_assertions_colored": 0,
-            "prepared_bubbles": 5,
+            "question_intents": {
+              "compare": 4,
+              "how": 4,
+              "why": 1,
+              "what": 2
+            },
+            "supported_knowledge_types": {
+              "model_principle": 1,
+              "definition": 4,
+              "property": 2,
+              "comparison": 1
+            },
+            "grounded_adaptive_immunity": false,
+            "prepared_bubbles": 7,
             "bubble_collisions": 0,
             "bubble_node_overlaps": 0
           },
@@ -116,43 +135,43 @@
       "method": "Simulated tasks by the developer, not participants. Sentence selection uses visible text, not a known evidence ID.",
       "before": {
         "overview": {
-          "unrelated_cluster_overlaps": 3,
-          "overlapping_pairs": [
-            [
-              3,
-              2
-            ],
-            [
-              5,
-              3
-            ],
-            [
-              6,
-              1
-            ]
-          ],
+          "unrelated_cluster_overlaps": 0,
+          "overlapping_pairs": [],
           "core_claims": 6,
-          "regions": 2,
-          "filled_regions": 2,
+          "regions": 10,
+          "filled_regions": 10,
           "background_reviewed": 6,
           "background_pending": 0,
-          "minimum_label_font_px": 5.897555845569988,
+          "minimum_label_font_px": 6.015796401930672,
           "full_assertions_colored": 0,
-          "prepared_bubbles": 0,
+          "question_intents": {
+            "legacy_definition": 14
+          },
+          "supported_knowledge_types": {
+            "definition": 6,
+            "mechanism": 1
+          },
+          "grounded_adaptive_immunity": false,
+          "prepared_bubbles": 7,
           "bubble_collisions": 0,
-          "bubble_node_overlaps": 1,
-          "load_seconds": 0.942
+          "bubble_node_overlaps": 0,
+          "load_seconds": 0.728
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
-          "selected_font_px": 15.46,
-          "prepared_backgrounds": 0,
+          "selected_font_px": 16.81,
+          "prepared_backgrounds": 2,
           "status": "unconfirmed",
           "explained_spans": 0,
           "limitations_visible": true,
-          "textbook_evidence_available": false,
+          "source_to_target_bridges": 0,
+          "textbook_evidence_available": true,
+          "source_quote_count": 1,
+          "source_quote_visible": true,
+          "pdf_link_available": true,
+          "clicks_to_textbook_quote": 2,
           "background_expansion_stays_in_map": true,
           "unexpected_model_requests": 0,
           "page_errors": [],
@@ -164,16 +183,28 @@
           "unrelated_cluster_overlaps": 0,
           "overlapping_pairs": [],
           "core_claims": 6,
-          "regions": 10,
-          "filled_regions": 10,
+          "regions": 9,
+          "filled_regions": 9,
           "background_reviewed": 6,
           "background_pending": 0,
-          "minimum_label_font_px": 6.015796401930672,
+          "minimum_label_font_px": 6.38205499276411,
           "full_assertions_colored": 0,
-          "prepared_bubbles": 7,
+          "question_intents": {
+            "compare": 3,
+            "how": 4,
+            "what": 2,
+            "why": 1
+          },
+          "supported_knowledge_types": {
+            "comparison": 2,
+            "property": 2,
+            "definition": 2
+          },
+          "grounded_adaptive_immunity": true,
+          "prepared_bubbles": 5,
           "bubble_collisions": 0,
           "bubble_node_overlaps": 0,
-          "load_seconds": 1.156
+          "load_seconds": 0.728
         },
         "task": {
           "sentence_discoverable": true,
@@ -184,7 +215,9 @@
           "status": "unconfirmed",
           "explained_spans": 0,
           "limitations_visible": true,
+          "source_to_target_bridges": 2,
           "textbook_evidence_available": true,
+          "source_quote_count": 1,
           "source_quote_visible": true,
           "pdf_link_available": true,
           "clicks_to_textbook_quote": 2,
@@ -196,13 +229,25 @@
             "unrelated_cluster_overlaps": 0,
             "overlapping_pairs": [],
             "core_claims": 12,
-            "regions": 11,
-            "filled_regions": 11,
+            "regions": 10,
+            "filled_regions": 10,
             "background_reviewed": 10,
             "background_pending": 2,
-            "minimum_label_font_px": 3.8347725318839325,
+            "minimum_label_font_px": 3.7639282664728584,
             "full_assertions_colored": 0,
-            "prepared_bubbles": 7,
+            "question_intents": {
+              "compare": 3,
+              "how": 4,
+              "what": 2,
+              "why": 1
+            },
+            "supported_knowledge_types": {
+              "comparison": 2,
+              "property": 2,
+              "definition": 2
+            },
+            "grounded_adaptive_immunity": true,
+            "prepared_bubbles": 5,
             "bubble_collisions": 0,
             "bubble_node_overlaps": 0
           },
@@ -217,35 +262,40 @@
       "method": "Simulated tasks by the developer, not participants. Sentence selection uses visible text, not a known evidence ID.",
       "before": {
         "overview": {
-          "unrelated_cluster_overlaps": 1,
-          "overlapping_pairs": [
-            [
-              2,
-              1
-            ]
-          ],
+          "unrelated_cluster_overlaps": 0,
+          "overlapping_pairs": [],
           "core_claims": 2,
-          "regions": 2,
-          "filled_regions": 2,
+          "regions": 10,
+          "filled_regions": 10,
           "background_reviewed": 2,
           "background_pending": 0,
-          "minimum_label_font_px": 18.992207792207793,
+          "minimum_label_font_px": 13.028064992614476,
           "full_assertions_colored": 0,
-          "prepared_bubbles": 0,
+          "question_intents": {
+            "legacy_definition": 6
+          },
+          "supported_knowledge_types": {
+            "mechanism": 1,
+            "definition": 4
+          },
+          "grounded_adaptive_immunity": false,
+          "prepared_bubbles": 4,
           "bubble_collisions": 0,
           "bubble_node_overlaps": 0,
-          "load_seconds": 0.536
+          "load_seconds": 0.452
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
-          "selected_font_px": 21,
-          "prepared_backgrounds": 0,
+          "selected_font_px": 13.79,
+          "prepared_backgrounds": 3,
           "status": "partial",
-          "explained_spans": 1,
+          "explained_spans": 3,
           "limitations_visible": true,
+          "source_to_target_bridges": 0,
           "textbook_evidence_available": true,
+          "source_quote_count": 1,
           "source_quote_visible": true,
           "pdf_link_available": true,
           "clicks_to_textbook_quote": 2,
@@ -260,27 +310,41 @@
           "unrelated_cluster_overlaps": 0,
           "overlapping_pairs": [],
           "core_claims": 2,
-          "regions": 10,
-          "filled_regions": 10,
+          "regions": 9,
+          "filled_regions": 9,
           "background_reviewed": 2,
           "background_pending": 0,
-          "minimum_label_font_px": 13.04733727810651,
+          "minimum_label_font_px": 14.506578947368421,
           "full_assertions_colored": 0,
-          "prepared_bubbles": 4,
+          "question_intents": {
+            "how": 2,
+            "why": 1,
+            "what": 2,
+            "compare": 1
+          },
+          "supported_knowledge_types": {
+            "mechanism": 1,
+            "definition": 2,
+            "comparison": 1
+          },
+          "grounded_adaptive_immunity": false,
+          "prepared_bubbles": 3,
           "bubble_collisions": 0,
           "bubble_node_overlaps": 0,
-          "load_seconds": 0.682
+          "load_seconds": 0.485
         },
         "task": {
           "sentence_discoverable": true,
           "hover_maps_sentence": true,
           "selection_opens_evidence": true,
-          "selected_font_px": 13.79,
+          "selected_font_px": 13.77,
           "prepared_backgrounds": 3,
           "status": "partial",
           "explained_spans": 3,
           "limitations_visible": true,
+          "source_to_target_bridges": 3,
           "textbook_evidence_available": true,
+          "source_quote_count": 3,
           "source_quote_visible": true,
           "pdf_link_available": true,
           "clicks_to_textbook_quote": 2,
@@ -292,13 +356,25 @@
             "unrelated_cluster_overlaps": 0,
             "overlapping_pairs": [],
             "core_claims": 12,
-            "regions": 13,
-            "filled_regions": 13,
+            "regions": 12,
+            "filled_regions": 12,
             "background_reviewed": 7,
             "background_pending": 5,
             "minimum_label_font_px": 4.897921779022591,
             "full_assertions_colored": 0,
-            "prepared_bubbles": 4,
+            "question_intents": {
+              "how": 2,
+              "why": 1,
+              "what": 2,
+              "compare": 1
+            },
+            "supported_knowledge_types": {
+              "mechanism": 1,
+              "definition": 2,
+              "comparison": 1
+            },
+            "grounded_adaptive_immunity": false,
+            "prepared_bubbles": 3,
             "bubble_collisions": 0,
             "bubble_node_overlaps": 0
           },
@@ -307,5 +383,7 @@
         }
       }
     }
-  ]
+  ],
+  "baseline": "Actual previous public UI and preserved v6 results; layout was not deliberately degraded.",
+  "editorial_review": "Four source-bound narrowings of model interpretations; raw reports preserved; rejected answers never promoted."
 }

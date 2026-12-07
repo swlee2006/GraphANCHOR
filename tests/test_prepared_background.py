@@ -8,19 +8,19 @@ import tempfile
 import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from prepared_background import validate_reviews,validate_plan,rank_sources,infer_reviews,execute,read_prepared,VERSION,PLAN,TRIAGE,DETAIL
+from prepared_background import validate_reviews,validate_plan,rank_sources,infer_reviews,execute,read_prepared,VERSION,PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_POLICY,BUNDLE_PROMPT_KEY,interpretation_key,reviewed_interpretations
 from stable_qwen import atomic_json,fingerprint
 
 
 class PreparationTests(unittest.TestCase):
     def pair(self):
-        return dict(id='source-bound-pair',sentences=['DNA has two strands.','The bases pair complementarily.','RNA is single stranded.'])
+        return dict(id='source-bound-pair',target=dict(quote='An enzyme cleaves DNA at complementary sites.'),requirement=dict(intent='what'),sentences=['DNA has two strands.','The bases pair complementarily.','RNA is single stranded.'])
 
     def review(self,**kwargs):
-        return dict(id='source-bound-pair',state='clear',type='definition',sentences=[0,1],what='DNA의 상보적인 두 가닥 구조를 설명합니다.',limit='Cas9의 가닥별 절단은 설명하지 않습니다.',scope='general_principle',relevance='background',answer='explicit',**kwargs)
+        return dict(id='source-bound-pair',state='clear',type='definition',sentences=[0,1],what='DNA의 상보적인 두 가닥 구조를 설명합니다.',limit='Cas9의 가닥별 절단은 설명하지 않습니다.',scope='general_principle',relevance='background',answer='explicit',relation='defines',target_span='complementary sites',bridge='상보적인 염기쌍 원리는 이 표적 부위의 뜻을 이해하는 기반입니다.',answered_question='상보적인 두 가닥 구조는 무엇인가?',**kwargs)
 
     def test_clear_background_never_accepts_wrong_scope_or_foreign_sentences(self):
-        for change in [dict(scope='different_scope'),dict(scope='unknown'),dict(sentences=[3]),dict(sentences=[True]),dict(sentences=[]),dict(sentences=[0,2]),dict(id='foreign')]:
+        for change in [dict(scope='different_scope'),dict(scope='unknown'),dict(sentences=[3]),dict(sentences=[True]),dict(sentences=[]),dict(sentences=[0,2]),dict(id='foreign'),dict(target_span='invented site'),dict(bridge='')]:
             row=self.review();row.update(change)
             valid,errors=validate_reviews(dict(reviews=[row]),[self.pair()])
             self.assertFalse(valid);self.assertTrue(errors)
@@ -32,10 +32,11 @@ class PreparationTests(unittest.TestCase):
 
     def test_search_anchor_does_not_become_fabricated_explained_span(self):
         target=dict(id='paper',event_id='event',quote='A new protein cleaves DNA.')
-        value=dict(requirements=[dict(target='paper',anchor='invented substring',type='definition',label='DNA',question='What is DNA and how is it cleaved?',terms=['DNA'])])
+        value=dict(requirements=[dict(target='paper',anchor='invented substring',type='definition',label='DNA',question='Why does complementary pairing allow target recognition?',intent='why',terms=['DNA'])])
         r=validate_plan(value,[target])[0]
         self.assertEqual(r['anchor'],target['quote']);self.assertEqual(r['anchor_basis'],'whole_target_context')
-        self.assertEqual(r['question'],"What does 'DNA' mean in this passage?")
+        self.assertEqual(r['question'],'Why does complementary pairing allow target recognition?')
+        self.assertEqual(r['intent'],'why')
         value['requirements'][0]['target']='another paper'
         with self.assertRaises(ValueError):validate_plan(value,[target])
 
@@ -47,12 +48,52 @@ class PreparationTests(unittest.TestCase):
         valid,_=validate_reviews(dict(reviews=[row]),[self.pair()])
         self.assertEqual(valid[row['id']]['state'],'review')
 
+    def test_definition_is_not_an_answer_to_why_even_if_term_matches(self):
+        pair=self.pair();pair['requirement']['intent']='why'
+        row=self.review();valid,_=validate_reviews(dict(reviews=[row]),[pair])
+        self.assertEqual(valid[row['id']]['state'],'review')
+        row.update(state='partial',answer='partial')
+        valid,_=validate_reviews(dict(reviews=[row]),[pair])
+        self.assertEqual(valid[row['id']]['state'],'review')
+        row.update(type='model_principle',relation='provides_principle')
+        valid,errors=validate_reviews(dict(reviews=[row]),[pair])
+        self.assertFalse(errors);self.assertEqual(valid[row['id']]['state'],'partial')
+
+    def test_question_intents_are_preserved_instead_of_rewritten_to_definitions(self):
+        target=dict(id='paper',event_id='event',quote='An enzyme cleaves DNA under specific conditions.')
+        for intent,q in [('why','왜 상보적 염기쌍이 표적 선택에 기여하는가?'),('how','어떻게 제한효소가 DNA를 절단하는가?'),('when','어떤 조건에서 표적 DNA가 절단되는가?')]:
+            value=dict(requirements=[dict(target='paper',anchor='cleaves DNA',type='mechanism',label='DNA cleavage',intent=intent,question=q,terms=['DNA cleavage'])])
+            r=validate_plan(value,[target])[0];self.assertEqual(r['question'],q);self.assertEqual(r['intent'],intent)
+
+    def index(self,folder,rows):
+        import sqlite3
+        path=Path(folder)/'book.sqlite3';con=sqlite3.connect(path)
+        con.execute('CREATE TABLE docs(id TEXT,kind TEXT,text TEXT,heading TEXT,page INTEGER,extra TEXT)')
+        con.execute("CREATE VIRTUAL TABLE search USING fts5(id UNINDEXED,kind UNINDEXED,text,heading,tokenize='porter unicode61')")
+        for row in rows:
+            con.execute('INSERT INTO docs VALUES(?,?,?,?,?,?)',(row['id'],row.get('kind','body'),row['text'],row['heading'],row['page'],'{}'))
+            con.execute('INSERT INTO search VALUES(?,?,?,?)',(row['id'],row.get('kind','body'),row['text'],row['heading']))
+        con.commit();con.close();return path
+
     def test_primary_term_precedes_generic_expansion(self):
-        rows=[dict(id='correct',kind='body',text='Plasmids are small extrachromosomal DNA molecules in bacteria.',heading='DNA technology',page=10,extra={}),dict(id='noise',kind='body',text='A circular DNA structure contains DNA and has a circular shape.',heading='Cell biology',page=11,extra={})]
+        rows=[dict(id='correct',text='Plasmids are small extrachromosomal DNA molecules in bacteria.',heading='DNA technology',page=10),dict(id='noise',text='A circular DNA structure contains DNA and has a circular shape.',heading='Cell biology',page=11)]
         req=dict(label='plasmid structure',terms=['plasmid','circular DNA'])
-        with patch('prepared_background.connect',return_value=nullcontext(None)),patch('prepared_background.search',side_effect=lambda con,q,kind,n,**kwargs: rows if kind=='body' else []),patch('prepared_background.vocabulary_anchors',return_value=[]),patch('prepared_background.assemble_passages',side_effect=lambda db,rows:rows):
-            ranked=rank_sources(None,req,dict(quote='Cas9 cleaves a plasmid.',source_context='Bacterial DNA'),limit=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            ranked=rank_sources(self.index(tmp,rows),req,dict(quote='Cas9 cleaves a plasmid.',source_context='Bacterial DNA'),limit=2)
         self.assertEqual(ranked[0]['id'],'correct')
+
+    def test_why_prefers_explanatory_body_and_matches_immune_immunity_stems(self):
+        rows=[dict(id='body',kind='body',text='An adaptive immune response is specific because recognition depends on matching the invading pathogen; it also acquires memory.',heading='Adaptive immunity',page=10),dict(id='glossary',kind='glossary',text='An adaptive immune response has acquired specificity and memory.',heading='Adaptive immunity',page=11)]
+        req=dict(label='adaptive immunity',terms=['immune recognition'],intent='why')
+        with tempfile.TemporaryDirectory() as tmp:
+            ranked=rank_sources(self.index(tmp,rows),req,dict(quote='The system provides adaptive immunity.',source_context='Immune recognition'),limit=2)
+        self.assertEqual(ranked[0]['id'],'body')
+
+    def test_comparison_cannot_be_satisfied_by_an_unrelated_process_explanation(self):
+        pair=self.pair();pair['requirement']['intent']='compare'
+        row=self.review();row.update(relation='explains_process',type='mechanism',state='partial',answer='partial')
+        valid,_=validate_reviews(dict(reviews=[row]),[pair])
+        self.assertEqual(valid[row['id']]['state'],'review')
 
     def test_pair_cache_survives_rebatching_and_never_repeats_clear_review(self):
         pair=self.pair();row=self.review();payload=dict(id=pair['id'],question='What are complementary strands?')
@@ -68,11 +109,24 @@ class PreparationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp,patch.dict('os.environ',{'OPENAI_MODEL':'test'}),patch('prepared_background.read_prepared',return_value=prior),patch('prepared_background.call') as model:
             r=execute(tmp);self.assertEqual(r['requests'],0);self.assertEqual(r['cached'],3);model.assert_not_called()
 
+    def test_editorial_review_can_only_narrow_and_is_bound_to_exact_evidence(self):
+        report=dict(source_key='paper',textbook_sha256='book',prompt_key='prompt',targets=[dict(id='t',quote='The target result.')],counts={},requirements=[dict(id='r',target='t',intent='how',question='어떻게 작동하는가?',status='partial',knowledge_type='mechanism',source=dict(id='s',quote='Exact source evidence.'))])
+        entry=report['requirements'][0]
+        edit=dict(id='r',evidence_key=interpretation_key(report,entry),status='needs_review',reason='The proposed causal bridge is not in the cited source.',wording=dict(limitation='생성된 인과적 연결은 인용된 교과서에서 확인할 수 없습니다.'))
+        with tempfile.TemporaryDirectory() as tmp:
+            atomic_json(Path(tmp)/'analysis/prepared_background/interpretation_reviews.json',dict(reviews=[edit]))
+            value=reviewed_interpretations(tmp,report);self.assertEqual(value['counts']['needs_review'],1)
+            self.assertEqual(entry['status'],'partial')  # raw model record is preserved
+            changed=deepcopy(report);changed['requirements'][0]['source']['quote']='Changed source evidence.'
+            self.assertEqual(reviewed_interpretations(tmp,changed)['requirements'][0]['status'],'partial')
+            edit['status']='confirmed';atomic_json(Path(tmp)/'analysis/prepared_background/interpretation_reviews.json',dict(reviews=[edit]))
+            self.assertEqual(reviewed_interpretations(tmp,report)['requirements'][0]['status'],'partial')
+
     def test_changed_book_or_target_cannot_reuse_report(self):
         targets=[dict(id='t',quote='Exact source.')]
         with tempfile.TemporaryDirectory() as tmp,patch('prepared_background.initial_targets',return_value=(targets,{})),patch('prepared_background.digest',return_value='current-book'):
             path=Path(tmp)/'analysis/prepared_background/report.json'
-            report=dict(version=VERSION,prompt_key=fingerprint([PLAN,TRIAGE,DETAIL]),source_key=fingerprint(targets),textbook_sha256='old-book')
+            report=dict(requirements=[],counts={},targets=targets,version=VERSION,prompt_key=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]),source_key=fingerprint(targets),textbook_sha256='old-book')
             atomic_json(path,report);self.assertEqual(read_prepared(tmp),{})
             atomic_json(path,dict(report,textbook_sha256='current-book'));self.assertTrue(read_prepared(tmp))
             atomic_json(path,dict(report,textbook_sha256='current-book',source_key='another-source'));self.assertEqual(read_prepared(tmp),{})
