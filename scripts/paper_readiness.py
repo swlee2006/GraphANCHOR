@@ -254,3 +254,21 @@ def snapshot(run):
                             order="source_order_is_not_causal_or_prerequisite",
                             novelty="new_results_are_not_readiness_deficits",
                             partial_fill="categorical_not_a_percentage"))
+
+
+def source_unit(run,knowledge_id,source,page):
+    """Resolve a saved source-bound quote for the existing PDF highlighter."""
+    value=snapshot(run)
+    candidates=[]
+    for unit in value['knowledge']:
+        candidates.append(unit)
+        candidates.extend(a['unit'] for a in unit['coverage'].get('answers',[]) if a.get('unit'))
+        for requirement in unit.get('preparation',[]):
+            if requirement['status'] not in {'confirmed','partial'}:continue
+            candidates.extend(requirement.get('sources') or ([requirement['source']] if requirement.get('source') else []))
+    matches=[u for u in candidates if u['id']==knowledge_id]
+    if not matches:raise KeyError('Unknown saved knowledge source')
+    matching=[u for u in matches if u.get('source')==source and str(u.get('pdf_page'))==str(page)]
+    if not matching:raise ValueError('Knowledge source/page mismatch')
+    if len({u['quote']for u in matching})!=1:raise ValueError('Ambiguous saved source quote')
+    return matching[0]

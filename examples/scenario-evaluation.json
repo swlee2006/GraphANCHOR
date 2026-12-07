@@ -385,5 +385,90 @@
     }
   ],
   "baseline": "Actual previous public UI and preserved v6 results; layout was not deliberately degraded.",
-  "editorial_review": "Five source-bound narrowings of model interpretations; raw reports preserved; rejected answers never promoted."
+  "editorial_review": "Five source-bound narrowings of model interpretations; raw reports preserved; rejected answers never promoted.",
+  "compact_ui_evaluation": {
+    "method": "Developer simulated student tasks, not a participant study.",
+    "cases": [
+      {
+        "case": 1,
+        "questions": 2,
+        "default_quote_count": 2,
+        "default_long_explanation_hidden": true,
+        "additional_information_expands": true,
+        "highlights": [
+          {
+            "match": "matched",
+            "rectangles": 6,
+            "seconds": 0.825
+          }
+        ],
+        "comparison_retains_selected_scope": true,
+        "original_proposition_retains_context": true,
+        "mobile_keyboard_highlight": true,
+        "unexpected_model_posts": 0,
+        "new_windows": 0,
+        "page_errors": []
+      },
+      {
+        "case": 2,
+        "questions": 2,
+        "default_quote_count": 1,
+        "default_long_explanation_hidden": true,
+        "additional_information_expands": true,
+        "highlights": [
+          {
+            "match": "matched",
+            "rectangles": 2,
+            "seconds": 0.824
+          }
+        ],
+        "comparison_retains_selected_scope": true,
+        "original_proposition_retains_context": true,
+        "mobile_keyboard_highlight": true,
+        "unexpected_model_posts": 0,
+        "new_windows": 0,
+        "page_errors": []
+      },
+      {
+        "case": 3,
+        "questions": 3,
+        "default_quote_count": 5,
+        "default_long_explanation_hidden": true,
+        "additional_information_expands": true,
+        "highlights": [
+          {
+            "match": "matched",
+            "rectangles": 3,
+            "seconds": 0.216
+          },
+          {
+            "match": "matched",
+            "rectangles": 1,
+            "seconds": 0.212
+          },
+          {
+            "match": "matched",
+            "rectangles": 3,
+            "seconds": 0.213
+          }
+        ],
+        "comparison_retains_selected_scope": true,
+        "original_proposition_retains_context": true,
+        "mobile_keyboard_highlight": true,
+        "unexpected_model_posts": 0,
+        "new_windows": 0,
+        "page_errors": []
+      }
+    ],
+    "case_labels": {
+      "1": "Test-Enhanced Learning",
+      "2": "Cas9",
+      "3": "Caffeine"
+    },
+    "limitations": [
+      "Developer simulated student tasks; no participant study.",
+      "Source wording and analysis judgments were preserved; this UI change is not an evidence accuracy improvement.",
+      "Long source quotations and several questions can still require scrolling."
+    ]
+  }
 }

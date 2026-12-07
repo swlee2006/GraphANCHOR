@@ -99,7 +99,7 @@ function renderFocusedRelations(){
       const types=cid&&unit.concept_ids.includes(cid)?[...new Set(unit.frames.filter(f=>f.roles.some(a=>!a.role.startsWith("ARGM")&&a.concept_ids?.includes(cid))).flatMap(f=>f.types))]:relation[side+"_types"];
       detail.append(el("small",`${label} · p. ${unit.pdf_page||"?"} · ${types.map(t=>relationTypeLabels[t]).join(" / ")}`),el("blockquote",relation["evidence_"+side]));
       const button=el("button",undefined,"icon-button"),icon=el("i");icon.dataset.lucide="file-search";button.append(icon);button.title=label+" PDF 원문";button.setAttribute("aria-label",button.title);
-      button.disabled=!unit.pdf_page;button.onclick=()=>openSourcePdf({...unit,event_id:unit.event_ids[0],proposition_id:unit.id});detail.append(button);
+      button.disabled=!unit.pdf_page;button.onclick=()=>openSourcePdf({...unit,event_id:unit.event_ids?.[0],knowledge_id:unit.id||unit.proposition_id,proposition_id:unit.id});detail.append(button);
     }
     detail.append(el("small",relation.basis==="explicit"?"모델 판정: 원문에 명시된 연결 후보":"모델 추론 후보 · 선행 관계·의미 동치는 미검증"));
     section.append(detail);
@@ -176,7 +176,7 @@ function applyTypeFocus(){
 function typedSourceButton(unit){
   const button=el("button",undefined,"icon-button"),icon=el("i");icon.dataset.lucide="file-search";button.append(icon);
   button.title="PDF 원문 근거";button.setAttribute("aria-label",button.title);button.disabled=!unit.pdf_page;
-  button.onclick=()=>openSourcePdf({...unit,proposition_id:unit.id,event_id:unit.event_ids[0]});return button;
+  button.onclick=()=>openSourcePdf({...unit,proposition_id:unit.id,event_id:unit.event_ids?.[0],knowledge_id:unit.id||unit.proposition_id});return button;
 }
 let readingHoverOwner=null,readingCanvasBound=false;
 let selectedReadingUnit=null;

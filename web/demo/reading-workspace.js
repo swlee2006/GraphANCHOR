@@ -35,7 +35,7 @@ function readingQuote(unit){
   const quote=linkedPropositionText(annotated||unit);quote.classList.add("workspace-quote");return quote;
 }
 function readingPdfButton(unit){
-  const button=typedSourceButton(unit);button.title=`${unit.source==="base"?"교과서":"논문"} ${unit.pdf_page||"?"}쪽 열기`;
+  const button=typedSourceButton(unit);button.title=`${unit.source==="base"?"교과서":"논문"} PDF ${unit.pdf_page||"?"}쪽 · 문장 하이라이트`;
   button.setAttribute("aria-label",button.title);return button;
 }
 function readingBackgroundSubject(unit){
@@ -472,7 +472,7 @@ function selectReadingBackgroundArea(point){
   if(!point)return false;
   const support=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);
   if(support){selectConceptClaim(support.claim);
-    if(support.part.preparationId){const item=[...document.querySelectorAll('[data-preparation-id]')].find(n=>n.dataset.preparationId===support.part.preparationId);item?.scrollIntoView({block:'nearest'});item?.querySelector('details')?.setAttribute('open','');}
+    if(support.part.preparationId){const item=[...document.querySelectorAll('[data-preparation-id]')].find(n=>n.dataset.preparationId===support.part.preparationId);item?.scrollIntoView({block:'nearest'});}
     return true;}
   const hit=(eventUI.backgroundAreaHits||[]).filter(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2)
     .sort((a,b)=>a.box.w*a.box.h-b.box.w*b.box.h)[0];

@@ -37,7 +37,10 @@ async function loadSourcePage(page){
   const request=++pdfState.request,run=pdfState.run,event=pdfState.event;
   pdfStatus.textContent="원문 페이지 확인 중…";pdfSheet.hidden=true;pdfPrevious.disabled=true;pdfNext.disabled=true;
   const params=new URLSearchParams({source:event.source,page});
-  if(page===Number(event.pdf_page))params.set("event_id",event.event_id);
+  if(page===Number(event.pdf_page)){
+    if(event.event_id)params.set("event_id",event.event_id);
+    else if(event.knowledge_id)params.set("knowledge_id",event.knowledge_id);
+  }
   try{
     const meta=await api(`/api/runs/${run}/source-page?${params}`);
     if(request!==pdfState.request||!pdfDialog.open)return;

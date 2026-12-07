@@ -431,9 +431,15 @@ def create_app(run_root=None, options=None):
         return Response(image,media_type="image/png",headers={"Cache-Control":"private, no-store"})
 
     @app.get("/api/runs/{run_id}/source-page")
-    def source_page(run_id:str,source:str,page:int,event_id:str="",proposition_ids:str=""):
+    def source_page(run_id:str,source:str,page:int,event_id:str="",proposition_ids:str="",knowledge_id:str=""):
         from source_pdf import page_metadata
         path=source_path(run_id,source);quote=""
+        if knowledge_id:
+            if event_id or proposition_ids:raise HTTPException(422,"Select one highlight reference")
+            from paper_readiness import source_unit
+            try: quote=source_unit(job_folder(run_id),knowledge_id,source,page)['quote']
+            except KeyError as exc:raise HTTPException(404,"Unknown saved knowledge source") from exc
+            except (ValueError,OSError) as exc:raise HTTPException(422,"Saved source/page could not be verified") from exc
         if event_id:
             from event_graph import read_events
             try: result=read_events(bundle_folder(run_id),proposition_folder(run_id),event_folder(run_id))
