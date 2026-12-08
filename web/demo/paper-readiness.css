@@ -40,3 +40,5 @@
 @media(max-width:650px){.reading-minimap{top:6px;left:6px;padding:4px}.reading-minimap>span{font-size:10px}.shared-reading-comparison #focus-paper,.shared-reading-comparison #focus-base{height:58vh;min-height:350px}}
 
 .comparison-selected-sentence{font-size:13px;line-height:1.65;color:#52645b}.shared-reading-comparison>.focus-pane:last-child{position:sticky;top:12px;align-self:start}@media(max-width:800px){.shared-reading-comparison>.focus-pane:last-child{position:static}}
+
+.comparison-reading-source[data-selected=true]{background:#edf5fc;border-left:3px solid #4287b9;padding-left:10px}

@@ -4,7 +4,7 @@ const textbookMapUI={run:null,chapter:null,section:null,focus:null};
 function drawSeparatedTextbookMap(){
   const canvas=$('focus-base');if(!canvas||!sourceUI.result)return;
   $('source-side-context')?.remove();
-  sourceUI.graphs.get('base')?.destroy();canvas.replaceChildren();canvas.classList.add('textbook-map-active','textbook-map-separated');
+  sourceUI.graphs.get('base')?.destroy();canvas.onwheel=null;canvas.ontouchstart=null;canvas.ontouchend=null;canvas.replaceChildren();canvas.classList.add('textbook-map-active','textbook-map-separated');
   canvas.parentElement.querySelector('h2').textContent='Base KG · 교과서 목차 지도';
   const context=el('section');context.id='source-side-context';
   const status=el('p',undefined,'comparison-caution');status.id='overlay-status';
@@ -78,7 +78,9 @@ function drawTextbookMap(canvas){
       [...map.chapters].sort((a,b)=>b.analyzed_units-a.analyzed_units)[0]?.id;
     if(selected&&selected.section_id!==selected.chapter_id)textbookMapUI.section=selected.section_id;
   }
-  const nav=el('nav',undefined,'textbook-map-chapters');nav.setAttribute('aria-label','교과서 목차 지식 지도');
+  const nav=el('nav',undefined,'textbook-map-chapters');nav.setAttribute('aria-label','교과서 목차 지식 지도');nav.tabIndex=0;
+  // Keep native trackpad scrolling out of legacy graph wheel handlers.
+  nav.addEventListener('wheel',event=>event.stopPropagation(),{passive:true});
   nav.append(el('h3',map.title),el('p','색 있는 단원: 분석 지식 있음 · 파란 윗선: 선택한 내용의 설명 연결','comparison-caution'));
   const grid=el('div',undefined,'textbook-map-grid');nav.append(grid);
   for(const chapter of map.chapters){

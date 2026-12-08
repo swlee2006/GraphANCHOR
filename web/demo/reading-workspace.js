@@ -477,7 +477,7 @@ function selectReadingBackgroundArea(point){
   const label=eventUI.claimLabelHits?.find(h=>point.x>=h.x1&&point.x<=h.x2&&point.y>=h.y1&&point.y<=h.y2);if(label){selectConceptClaim(label.claim);return true;}
   if(!point)return false;
   const support=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);
-  if(support){selectConceptClaim(support.claim);
+  if(support){if(typeof openReadingSupportLocation==='function'&&openReadingSupportLocation(support.part,support.claim))return true;selectConceptClaim(support.claim);
     if(support.part.preparationId){const item=[...document.querySelectorAll('[data-preparation-id]')].find(n=>n.dataset.preparationId===support.part.preparationId);const extra=item?.closest('.readiness-more-questions');if(extra)extra.open=true;item?.scrollIntoView({block:'nearest'});}
     return true;}
   const hit=(eventUI.backgroundAreaHits||[]).filter(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2)
@@ -557,6 +557,7 @@ function installClaimHighlights(cy,value){
             eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:center.x-radius,y1:center.y-radius,x2:center.x+radius,y2:center.y+radius},filled:true,bubble:true});
             continue;
           }
+          eventUI.supportAreaHits.push({claim:part.claim,part,box,filled:true,patch:true});
           const suffix=part.types.filter(t=>labels[t]).map(t=>labels[t]).slice(0,2).join('·')||'속성';
           const phrase=part.text.length>24?part.text.slice(0,23)+'…':part.text;
           const title=suffix+(nodes.length?'':' · '+phrase);

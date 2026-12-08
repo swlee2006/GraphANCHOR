@@ -34,6 +34,8 @@ class ContentRoleTests(unittest.TestCase):
         ordered,n=balance(ranked,dict(sentences=labels,selection_key=SELECTION_KEY,selected=list(labels)[:6]));self.assertEqual(n,6)
         self.assertEqual({r['content_role']['primary'] for r in ordered[:n]},set(ROLES))
         self.assertNotIn('duplicate',[r['proposition_id'] for r in ordered[:n]])
+        self.assertEqual(ordered[n-1]['content_role']['primary'],'result')
+        self.assertLess(next(i for i,r in enumerate(ordered[:n]) if r['content_role']['primary']=='conclusion'),n-1)
         _,n=balance(ranked,dict(sentences=labels));self.assertEqual(n,0)
 
     def test_selected_role_review_cannot_invent_ids_or_duplicate_sentences(self):

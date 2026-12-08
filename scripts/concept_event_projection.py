@@ -30,6 +30,10 @@ def project_concepts(result, target=None, limit=6, ranking=None):
         representatives={}
         for event in eligible: representatives.setdefault(event["proposition_id"],event)
         primary=[representatives[r["proposition_id"]] for r in ranking["sources"]["paper"] if r["proposition_id"] in representatives][:limit]
+    # Apply the display order after selecting the prefix, including expanded maps.
+    # Selection IDs and their model importance ranks remain unchanged.
+    from paper_content_roles import ORDER
+    primary.sort(key=lambda p:ORDER.index((ranked.get(p['proposition_id'],{}).get('content_role') or {}).get('primary','other')))
     anchor_ids=set(result["manifest"].get("anchor",{}).get("proposition_ids",[]))
     claims, selected, path_records = [], {}, []
     for index, p in enumerate(primary):

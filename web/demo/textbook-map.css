@@ -30,3 +30,5 @@
 .textbook-map-stage .textbook-map-context strong{color:#356f9b;}
 @media(max-width:900px){.overlay-canvas.textbook-map-active{grid-template-columns:210px minmax(0,1fr);}}
 @media(max-width:650px){.overlay-canvas.textbook-map-active,.focus-canvas.textbook-map-separated{display:flex;flex-direction:column;height:850px;}.textbook-map-chapters{max-height:230px;flex-shrink:0;border-right:0;border-bottom:1px solid #dce4df;}.textbook-map-grid,.textbook-map-separated .textbook-map-grid{grid-template-columns:repeat(3,minmax(0,1fr));}.textbook-chapter{min-height:72px;}.textbook-map-stage{flex:1;}.overlay-toolbar .segmented{flex-wrap:wrap;}}
+
+.textbook-map-chapters{min-height:0;max-height:100%;overscroll-behavior-y:contain;touch-action:pan-y;scrollbar-gutter:stable}@media(max-width:650px){.textbook-map-chapters{max-height:230px}}

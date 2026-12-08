@@ -31,6 +31,9 @@ def main():
             assert not overview['details'] and overview['hidden'] and not overview['relationLabels'] and not overview['mini'],overview
             assert overview['labels']==overview['claims'],overview
             assert '더 알아보기' not in page.locator('body').inner_text()
+            roles=page.evaluate('eventUI.result.claims.map(c=>c.selection_basis?.content_role?.primary)')
+            first_result=roles.index('result')
+            assert all(role=='result' for role in roles[first_result:]),roles
             positions=page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
             page.evaluate('window.navigationCy=eventUI.cy')
             page.screenshot(path=str(args.output/f'case-{case}-overview.png'),full_page=True)
@@ -80,7 +83,7 @@ def main():
             assert not page.evaluate('document.documentElement.scrollWidth>innerWidth+1')
             page.screenshot(path=str(args.output/f'case-{case}-mobile.png'),full_page=True)
             assert not errors and not posts and not popups,(errors,posts,popups)
-            record=dict(case=case,overview=overview,same_graph_and_positions=True,live_graph_pixels=pixels,blue_pixels_added=on-off,minimap_keyboard=True,chapter_navigation=True,source_highlight=True,return_to_selection=True,mobile_no_overflow=True,page_errors=errors,model_requests=posts,new_windows=popups)
+            record=dict(case=case,content_role_order=roles,overview=overview,same_graph_and_positions=True,live_graph_pixels=pixels,blue_pixels_added=on-off,minimap_keyboard=True,chapter_navigation=True,source_highlight=True,return_to_selection=True,mobile_no_overflow=True,page_errors=errors,model_requests=posts,new_windows=popups)
             records.append(record);print(json.dumps(record,ensure_ascii=False),flush=True);page.close()
         # Open comparison directly, select a sentence through the actual canvas,
         # and return while an outstanding comparison refresh is resolving.

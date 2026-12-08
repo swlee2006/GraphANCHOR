@@ -46,6 +46,7 @@ function installReadingNavigation(cy){
   map.onpointerdown=event=>{event.preventDefault();event.stopPropagation();dragging=true;map.setPointerCapture(event.pointerId);move(event);};
   map.onpointermove=event=>{if(dragging)move(event);};map.onpointerup=()=>{dragging=false;};map.onpointercancel=()=>{dragging=false;};
   map.onkeydown=event=>{const directions={ArrowLeft:[36,0],ArrowRight:[-36,0],ArrowUp:[0,36],ArrowDown:[0,-36]};if(directions[event.key]){event.preventDefault();cy.panBy({x:directions[event.key][0],y:directions[event.key][1]});}else if(event.key==='Enter'){event.preventDefault();clearConceptFocus();fitConceptMap();}};
+  cy.on('tap','node,edge',event=>{const point=event.renderedPosition;if(!point)return;const hit=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);if(hit)openReadingSupportLocation(hit.part,hit.claim);});
   cy.on('pan zoom resize position add',schedule);cy.on('destroy',()=>{cancelAnimationFrame(scheduled);mini.remove();});
   cy.scratch('updateReadingNavigation',schedule);draw();
 }
@@ -130,7 +131,7 @@ function renderComparisonReadingSources(){
     if(contexts[0])contexts[0].textContent='선택한 내용의 원문 근거 '+local.length+'곳 · 현재 지도의 지식 '+mapped.length+'개';
     for(const context of [...contexts].slice(1))context.hidden=true;
   }
-  $('focus-base').after(section);
+  $('focus-base').after(section);highlightReadingSupportLocation();
 }
 function mountSharedReadingComparison(){
   if(eventUI.active||propositionUI.active||eventUI.run!==state.run||!eventUI.cy||eventUI.cy.destroyed()||!sourceUI.result)return;
@@ -151,8 +152,9 @@ function mountSharedReadingComparison(){
   tools.querySelector('#comparison-paper-overlay').setAttribute('aria-pressed',String(readingSupport.overlay));
   $('graph-counts').textContent='읽기 지도와 동일한 논문 그래프';$('view-status').textContent='파랑은 확인된 설명 범위를 나타냅니다.';document.querySelector('.focus-caution').textContent='문장 사이 관계는 검토된 설명·뒷받침 관계이며 학습 순서 판정은 아닙니다.';
   state.cy=eventUI.cy;eventUI.cy.resize();
+  const location=sharedReadingComparison.sourceLocation;if(location?.run===state.run&&location.claim===eventUI.focusClaim){textbookMapUI.chapter=location.chapter;textbookMapUI.section=location.section;redrawTextbookMap();}
   const selected=eventUI.result.claims.find(c=>c.event_id===eventUI.focusClaim);fitReadingRegions(selected?[selected]:eventUI.result.claims);eventUI.paintClaimAreas?.();eventUI.cy.scratch('updateReadingNavigation')?.();
-  renderComparisonReadingSources();
+  renderComparisonReadingSources();applyReadingSupportLocation();
 }
 const sourceSummaryBeforeShared=renderSourceSummary;
 renderSourceSummary=function(){sourceUI.showSets=false;sourceSummaryBeforeShared();mountSharedReadingComparison();};
@@ -176,4 +178,33 @@ renderConceptInspector=function(){
 };
 
 const redrawBeforeSharedReading=redrawTextbookMap;
-redrawTextbookMap=function(){redrawBeforeSharedReading();renderComparisonReadingSources();};
+redrawTextbookMap=function(){if(sharedReadingComparison.sourceLocation&&(textbookMapUI.chapter!==sharedReadingComparison.sourceLocation.chapter||textbookMapUI.section!==sharedReadingComparison.sourceLocation.section))sharedReadingComparison.sourceLocation=null;redrawBeforeSharedReading();renderComparisonReadingSources();};
+
+let pendingReadingSupportLocation=null;
+function openReadingSupportLocation(part,claim){
+  if(!part.source?.quote)return false;
+  pendingReadingSupportLocation={run:state.run,claim,source:part.source,preparationId:part.preparationId};
+  selectConceptClaim(claim);
+  if(sharedReadingComparison.active)applyReadingSupportLocation();else readingCompare.click();
+  return true;
+}
+function applyReadingSupportLocation(){
+  const pending=pendingReadingSupportLocation,map=sourceUI.result?.textbook_map;
+  if(!pending||!sharedReadingComparison.active||!map)return;
+  if(pending.run!==state.run||pending.claim!==eventUI.focusClaim){pendingReadingSupportLocation=null;return;}
+  if(sourceUI.reading?.params.target!==pending.claim)return;
+  const {chapter,section}=comparisonSourceLocation(pending.source,map);
+  pendingReadingSupportLocation=null;if(!chapter)return;
+  // Preserve this source location when the selected sentence's GET refresh finishes.
+  sharedReadingComparison.sourceLocation={...pending,chapter:chapter.id,section:section?.id||null};
+  textbookMapUI.chapter=chapter.id;textbookMapUI.section=section?.id||null;redrawTextbookMap();
+  highlightReadingSupportLocation();
+}
+function highlightReadingSupportLocation(){
+  const location=sharedReadingComparison.sourceLocation;
+  if(!location||location.run!==state.run||location.claim!==eventUI.focusClaim)return;
+  const card=[...document.querySelectorAll('.comparison-reading-source')].find(c=>c.dataset.sourceId===location.source.id);
+  if(card){card.dataset.selected='true';card.closest('details').open=true;}
+  const nav=document.querySelector('#focus-base .textbook-map-chapters'),selected=nav?.querySelector(`[data-section-id="${location.section}"]`)||nav?.querySelector(`[data-chapter-id="${location.chapter}"]`);
+  if(selected)nav.scrollTop+=selected.getBoundingClientRect().top-nav.getBoundingClientRect().top-60;
+}

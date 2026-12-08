@@ -2421,5 +2421,155 @@
         "This UI change does not improve extraction accuracy or initial analysis time."
       ]
     }
+  },
+  "result_order_and_source_navigation_20261209": {
+    "method": "Developer simulated student tasks on saved cases; not a usability study or semantic accuracy benchmark.",
+    "cases": [
+      {
+        "case": 1,
+        "content_role_order": [
+          "background",
+          "method",
+          "method",
+          "conclusion",
+          "result",
+          "result",
+          "result"
+        ],
+        "overview": {
+          "details": false,
+          "hidden": true,
+          "labels": 7,
+          "claims": 7,
+          "relationLabels": 0,
+          "mini": false
+        },
+        "same_graph_and_positions": true,
+        "live_graph_pixels": 14630,
+        "blue_pixels_added": 5211,
+        "minimap_keyboard": true,
+        "chapter_navigation": true,
+        "source_highlight": true,
+        "return_to_selection": true,
+        "mobile_no_overflow": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      },
+      {
+        "case": 2,
+        "content_role_order": [
+          "background",
+          "background",
+          "method",
+          "contribution",
+          "contribution",
+          "contribution",
+          "result",
+          "result"
+        ],
+        "overview": {
+          "details": false,
+          "hidden": true,
+          "labels": 8,
+          "claims": 8,
+          "relationLabels": 0,
+          "mini": false
+        },
+        "same_graph_and_positions": true,
+        "live_graph_pixels": 16898,
+        "blue_pixels_added": 5218,
+        "minimap_keyboard": true,
+        "chapter_navigation": true,
+        "source_highlight": true,
+        "return_to_selection": true,
+        "mobile_no_overflow": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      },
+      {
+        "case": 3,
+        "content_role_order": [
+          "background",
+          "background",
+          "method",
+          "method",
+          "contribution",
+          "conclusion",
+          "result",
+          "result"
+        ],
+        "overview": {
+          "details": false,
+          "hidden": true,
+          "labels": 8,
+          "claims": 8,
+          "relationLabels": 0,
+          "mini": false
+        },
+        "same_graph_and_positions": true,
+        "live_graph_pixels": 19156,
+        "blue_pixels_added": 34268,
+        "minimap_keyboard": true,
+        "chapter_navigation": true,
+        "source_highlight": true,
+        "return_to_selection": true,
+        "mobile_no_overflow": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      }
+    ],
+    "direct_comparison_canvas_selection_and_rapid_return": true,
+    "unit_tests_passed": 140,
+    "default_and_expanded_12_sentence_order_checked": true,
+    "blue_source_navigation": {
+      "method": "Developer simulated Cas9 source-location tasks; not a participant study.",
+      "reading_and_comparison_blue_click": true,
+      "two_different_source_locations": true,
+      "same_graph_and_positions": true,
+      "trackpad_scroll_before": 100,
+      "trackpad_scroll_after": 450,
+      "textbook_graph_did_not_pan": true,
+      "page_errors": [],
+      "anchored_node_blue_patch_click": true
+    },
+    "full_reading_tasks_passed": 3,
+    "relation_tasks_passed": 3,
+    "student_perspective_review": {
+      "method": "Developer-simulated undergraduate tasks and manual inspection of displayed source text and explanations. No students recruited; no measured learning benefit or independent semantic benchmark.",
+      "overall": "Useful for locating review topics and checking evidence, insufficient to certify individual reading readiness.",
+      "case_assessments": [
+        {
+          "case": "Test-Enhanced Learning",
+          "task": "Understand the immediate/delayed testing reversal and find the experimental basis.",
+          "strength": "Memory and forgetting background is reachable with exact sources; reverse effect is not asserted to follow from the general textbook background.",
+          "remaining_issue": "For the selected reversal claim the linked paper support is an interpretive analogy to spacing, not a direct account of the actual design and measurements. Five-minute delay must not be equated with the STM/LTM distinction."
+        },
+        {
+          "case": "Cas9",
+          "task": "Connect strand recognition foundations to domain-specific cleavage experiments.",
+          "strength": "Complementarity and double-helix background, point-mutant setup, strand labeling and linked Figure 2 are reachable. Distinct blue backgrounds lead to their actual textbook chapters.",
+          "remaining_issue": "One strand-labeling quotation starts and ends mid-sentence. General DNA structure does not explain domain-specific cleavage or establish the full result."
+        },
+        {
+          "case": "Caffeine",
+          "task": "Distinguish consolidation from retrieval and inspect dosing/measurement controls.",
+          "strength": "Consolidation/retrieval distinction, adenosine background, immediate/delayed dosing controls and LDI results are linked.",
+          "remaining_issue": "An additional Korean LDI explanation incorrectly calls response-bias correction placebo correction, and uses an inconsistent translation for consolidation. This content issue remains unresolved in this UI/order change."
+        }
+      ],
+      "ui_limits": [
+        "Reading order is conveyed by list and numbers; E arrows convey explanation/evidence direction and may point back toward earlier claims.",
+        "A textbook citation may exist while its section knowledge graph is unprocessed.",
+        "On mobile, stacked maps make simultaneous comparison harder."
+      ],
+      "priority_followups": [
+        "Correct source-bound LDI explanation without rewriting original evidence.",
+        "Repair incomplete paper quotations and improve direct experiment support for selected result claims.",
+        "Test whether real students distinguish textbook foundations from the novel paper result and from unreviewed content."
+      ]
+    }
   }
 }

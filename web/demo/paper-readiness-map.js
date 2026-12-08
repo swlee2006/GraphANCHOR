@@ -51,7 +51,7 @@ window.GraphAnchorReadingOverlay=(()=>{
         for(const edge of edges){if(whole||row.function==='defines_term'||row.scope==='same_scope')roleEdges.add(edge.id);if(whole)edgeIds.add(edge.id);}
         const source=unit.coverage.answers?.find(a=>a.unit?.id===row.unit_id)?.unit;
         const sourceTypes=[...new Set((source?.frames||[]).filter(f=>(row.background_event_ids||[]).includes(f.event_id)).flatMap(f=>f.types||[]))];
-        parts.push({claim:claim.event_id,event:event.event_id,text:part.text,whole,role:part.role,function:row.function,partialScope:row.scope==='general_principle'&&row.function!=='defines_term',limitation:row.limitation,explanation:row.explanation,types:sourceTypes.length?sourceTypes:(source?.types||[]),
+        parts.push({claim:claim.event_id,event:event.event_id,text:part.text,whole,source,role:part.role,function:row.function,partialScope:row.scope==='general_principle'&&row.function!=='defines_term',limitation:row.limitation,explanation:row.explanation,types:sourceTypes.length?sourceTypes:(source?.types||[]),
           // A partial assertion or modifier without a drawn concept stays a local evidence label.
           edgeIds:edges.map(e=>e.id),conceptIds:[...concepts],anchored:whole||edges.length>0});
       }
