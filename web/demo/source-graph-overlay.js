@@ -30,7 +30,7 @@ renderSourceSummary=function(){
   if(overlayUI.mode==='textbook')stats.textContent=`전체 목차 · 분석된 교과서 지식 ${sourceUI.result.textbook_map?.units.length||0}개`;
   else stats.append(document.createTextNode(` · 논문 개념 중 공통 ${sets.paper_count?(100*sets.shared_count/sets.paper_count).toFixed(1):"0.0"}% · 교과서 개념 중 공통 ${sets.base_count?(100*sets.shared_count/sets.base_count).toFixed(1):"0.0"}%`));
   const bridges=sourceUI.result.proposition_bridges;
-  const semantic=el("p",bridges?.status==="complete"?`명제 수준: ${bridges.pairs.length}개 검색 문장 쌍을 양방향 NLI로 분석 · 방향성 지지/동등 후보 ${bridges.pairs.filter(p=>/supports|equivalent/.test(p.kind)).length}쌍 · 충돌 경고 ${bridges.pairs.filter(p=>p.kind==='contradiction_candidate').length}쌍(오탐 포함). 점선은 지지 후보이며 선택 시 원문을 대조합니다. 검증된 지식 교집합·선행 관계는 아닙니다.`:"명제 수준 대응은 아직 분석되지 않았거나 원문 변경으로 재분석이 필요합니다. 현재 보라색은 개념 공유만 뜻합니다.","comparison-caution");
+  const semantic=el("p",bridges?.status==="complete"?`문장 수준: ${bridges.pairs.length}개 검색 문장 쌍을 양방향 NLI로 분석 · 방향성 지지/동등 후보 ${bridges.pairs.filter(p=>/supports|equivalent/.test(p.kind)).length}쌍 · 충돌 경고 ${bridges.pairs.filter(p=>p.kind==='contradiction_candidate').length}쌍(오탐 포함). 점선은 지지 후보이며 선택 시 원문을 대조합니다. 검증된 지식 교집합·선행 관계는 아닙니다.`:"문장 수준 대응은 아직 분석되지 않았거나 원문 변경으로 재분석이 필요합니다. 현재 보라색은 개념 공유만 뜻합니다.","comparison-caution");
   const legend=el("p","파랑: 교과서만의 노드·연결 / 분홍: 논문만의 노드·연결 / 보라: 공통. 공통 개념 하나를 클릭하면 양쪽 연결이 함께 강조됩니다.","comparison-caution");
   const canvas=el("div",undefined,"overlay-canvas");canvas.id="source-overlay-graph";
   const status=el("p",undefined,"comparison-caution");status.id="overlay-status";
@@ -38,7 +38,7 @@ renderSourceSummary=function(){
   const notes=el("details");notes.append(el("summary","비교 기준"),semantic,legend);
   panel.prepend(toolbar,stats,canvas,status,evidence,notes);
   const oldCaution=panel.querySelectorAll(":scope > .comparison-caution");
-  for(const p of oldCaution)if(p.textContent.startsWith("영역의 면적"))p.textContent="리본은 같은 참여 개념 ID의 출처 간 대응입니다. 선행·인과 관계나 명제의 의미적 동일성을 뜻하지 않습니다. 전체 통계는 선택된 교과서 분석 범위 기준입니다.";
+  for(const p of oldCaution)if(p.textContent.startsWith("영역의 면적"))p.textContent="리본은 같은 참여 개념 ID의 출처 간 대응입니다. 선행·인과 관계나 문장의 의미적 동일성을 뜻하지 않습니다. 전체 통계는 선택된 교과서 분석 범위 기준입니다.";
   requestAnimationFrame(drawOverlay);icons();
 };
 
@@ -106,7 +106,7 @@ function drawOverlay(){
     if(item.data("bridge")){const pair=item.data("bridge");detail.append(el("h3",pair.kind),el("blockquote","B · "+pair.base_quote),el("blockquote","P · "+pair.paper_quote),el("small",`B→P 함의 ${pair.base_to_paper.entailment.toFixed(3)} · P→B 함의 ${pair.paper_to_base.entailment.toFixed(3)} · 문장 전체에 대한 미검토 모델 판정`));}
     const propositions=new Set();
     for(const frame of chosen.filter(n=>frameIds.has(n.id)))for(const e of frame.evidence){propositions.add(e.proposition_id);detail.append(el("small",`${e.source==="base"?"교과서":"논문"} · PDF p. ${e.pdf_page}`),el("blockquote",e.quote));}
-    for(const pair of (sourceUI.result.proposition_bridges?.pairs||[]).filter(p=>propositions.has(p.paper_proposition_id)||propositions.has(p.base_proposition_id))){detail.append(el("h3",`명제 대응 · ${pair.kind}`),el("blockquote","B · "+pair.base_quote),el("blockquote","P · "+pair.paper_quote),el("small",`B→P 함의 ${pair.base_to_paper.entailment.toFixed(3)} · P→B 함의 ${pair.paper_to_base.entailment.toFixed(3)} · 미교정 모델 점수`));}
+    for(const pair of (sourceUI.result.proposition_bridges?.pairs||[]).filter(p=>propositions.has(p.paper_proposition_id)||propositions.has(p.base_proposition_id))){detail.append(el("h3",`문장 대응 · ${pair.kind}`),el("blockquote","B · "+pair.base_quote),el("blockquote","P · "+pair.paper_quote),el("small",`B→P 함의 ${pair.base_to_paper.entailment.toFixed(3)} · P→B 함의 ${pair.paper_to_base.entailment.toFixed(3)} · 미교정 모델 점수`));}
     detail.open=true;
   });
   cy.on("tap",event=>{if(event.target===cy)cy.elements().removeClass("source-dim");});
@@ -115,11 +115,11 @@ function drawOverlay(){
     let group=matching.union(matching.connectedNodes());
     group=group.union(group.nodes().connectedEdges('[kind="argument"]'));group=group.union(group.edges().connectedNodes());
     cy.elements().addClass('source-dim');group.removeClass('source-dim');matching.addClass('bridge-hover');
-    const detail=$('overlay-evidence'),prefix=link.role==='reverse_relation'?'핵심 내용 → 배경 · ':'';detail.replaceChildren(el('summary',prefix+(link.role==='context_only'?'관련 배경 · 설명 관계 미확인':backgroundFunctionLabels[row.function]||'배경 연결')),el('p',row.explanation));
+    const detail=$('overlay-evidence'),prefix=link.role==='reverse_relation'?'핵심 문장 → 배경 · ':'';detail.replaceChildren(el('summary',prefix+(link.role==='context_only'?'관련 배경 · 설명 관계 미확인':backgroundFunctionLabels[row.function]||'배경 연결')),el('p',row.explanation));
     const quotes=el('div',undefined,'connection-quotes');
-    for(const [unit,title] of [[link.background,link.background.source==='base'?'교과서 배경':'논문 내 배경'],[link.paper,'연결된 핵심 내용']]){const source=el('section');source.append(el('h4',title),el('blockquote',unit.quote),readingPdfButton(unit));quotes.append(source);}
+    for(const [unit,title] of [[link.background,link.background.source==='base'?'교과서 배경':'논문 내 배경'],[link.paper,'연결된 핵심 문장']]){const source=el('section');source.append(el('h4',title),el('blockquote',unit.quote),readingPdfButton(unit));quotes.append(source);}
     detail.append(quotes);
-    const open=el('button',undefined,'secondary'),icon=el('i');icon.dataset.lucide='map';open.append(icon,document.createTextNode('명제 지도에서 이 연결 보기'));
+    const open=el('button',undefined,'secondary'),icon=el('i');icon.dataset.lucide='map';open.append(icon,document.createTextNode('읽기 지도에서 이 연결 보기'));
     open.id='connection-open-map';open.onclick=()=>openReviewedMapConnection(link);detail.append(open);detail.open=true;detail.dataset.connectionId=link.id;icons();
   }
   if(activeConnection)showConnection(activeConnection);
@@ -226,7 +226,7 @@ function drawOriginalOverlay(canvas){
   overlayUI.cy=cy;cy.fit(undefined,30);installGraphBounds(cy);installAnchoringRibbons(cy,copies,value.knowledge_sets);
   const titles=el("div",undefined,"original-overlay-titles");titles.append(el("strong","Base KG · 원래 배치"),el("strong","Paper KG · 원래 배치"));canvas.append(titles);
   cy.on("destroy",()=>titles.remove());
-  $("overlay-status").textContent=`전체 공통 개념 ${fullShared.size}개 중 현재 양쪽 KG에 동시에 보이는 대응 ${pairs}쌍. 중앙 목록은 전체 공통 개념이며, 리본은 현재 표시된 실제 노드에만 연결됩니다. 두 KG의 상대 배치는 유지했습니다. 휠은 제한된 공간 이동, 확대·축소는 버튼입니다. 표시 범위는 상단 ‘각 자료 표시 명제’로 조절합니다.`;
+  $("overlay-status").textContent=`전체 공통 개념 ${fullShared.size}개 중 현재 양쪽 KG에 동시에 보이는 대응 ${pairs}쌍. 중앙 목록은 전체 공통 개념이며, 리본은 현재 표시된 실제 노드에만 연결됩니다. 두 KG의 상대 배치는 유지했습니다. 휠은 제한된 공간 이동, 확대·축소는 버튼입니다. 표시 범위는 상단 ‘각 자료 표시 문장’로 조절합니다.`;
   cy.on("tap","node",event=>{
     const node=event.target,cid=node.data("original_id");cy.elements().addClass("source-dim");
     cy.nodes().filter(n=>n.data("original_id")===cid).forEach(n=>n.closedNeighborhood().removeClass("source-dim"));

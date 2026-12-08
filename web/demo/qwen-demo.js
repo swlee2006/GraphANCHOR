@@ -19,7 +19,7 @@ async function qwenRefresh(){
   try{
     const value=await api(`/api/runs/${state.run}/qwen`);
     const preview=value.scope?.preview||value.counts?.preview;
-    if(preview)modelLabel.textContent="QWEN · D · 3명제 미리보기";
+    if(preview)modelLabel.textContent="QWEN · D · 3문장 미리보기";
     const responseStates=value.counts?.source_statuses;
     const validity=responseStates?` · ${responseStates.predicted||0}/${value.counts.source_pool} 유효`:"";
     qwenStatus.textContent=value.status==="complete"?"Qwen D · 완료"+validity:value.status==="running"?"KG 구성 중":value.status==="failed"?"불러오기 실패":`추론 대기 · ${value.saved_responses||0}/${value.total||0}`;

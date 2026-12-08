@@ -5,8 +5,8 @@ const pdfWorkspace=el("section",undefined,"inline-pdf-workspace");pdfWorkspace.i
 const inlineControls=el("div",undefined,"overlay-toolbar"),inlineCount=el("input"),inlineCountValue=el("output","5");
 inlineCount.type="range";inlineCount.min=0;inlineCount.max=20;inlineCount.value=5;inlineCount.id="inline-highlight-count";
 inlineCount.disabled=true;
-const inlineLabel=el("label","출처별 중요 명제 후보 수 ");inlineLabel.append(inlineCount,inlineCountValue);
-const inlineBasis=el("details");inlineBasis.append(el("summary","하이라이트 선정 기준"),el("p","논문은 명제 지도에서 역할 분석이 가능한 동일 후보 집합을 사용합니다. 두 화면 모두 개념 공유 그래프의 PageRank 중심성과 중복을 줄이는 MMR 순위(중심성 0.75, 다양성 0.25)를 따릅니다. 기본 지도 3개는 PDF 후보 5개의 앞 3개입니다. 핵심 기여·교육적 중요도를 검증한 순위는 아닙니다. 강조되지 않은 명제도 아래 원문 목록에 보존합니다."));
+const inlineLabel=el("label","출처별 중요 문장 후보 수 ");inlineLabel.append(inlineCount,inlineCountValue);
+const inlineBasis=el("details");inlineBasis.append(el("summary","하이라이트 선정 기준"),el("p","논문은 읽기 지도에서 역할 분석이 가능한 동일 후보 집합을 사용합니다. 두 화면 모두 개념 공유 그래프의 PageRank 중심성과 중복을 줄이는 MMR 순위(중심성 0.75, 다양성 0.25)를 따릅니다. 기본 지도 3개는 PDF 후보 5개의 앞 3개입니다. 핵심 기여·교육적 중요도를 검증한 순위는 아닙니다. 강조되지 않은 문장도 아래 원문 목록에 보존합니다."));
 inlineControls.append(inlineLabel);pdfWorkspace.append(inlineControls,inlineBasis);
 const pdfColumns=el("div",undefined,"inline-pdf-columns");pdfWorkspace.append(pdfColumns);propColumns.before(pdfWorkspace);
 for(const source of ["base","paper"]){
@@ -50,7 +50,7 @@ async function prepareInlinePDF(){
     const value=await api(`/api/runs/${run}/propositions/highlights`);
     if(token!==inlinePDF.request||state.run!==run)return;
     inlinePDF.ranking=value;inlineCount.disabled=false;updateInlineSelection();
-    inlineBasis.replaceChildren(el("summary","중요도 후보 선정 근거"),el("p",value.method==="abstract_guided_importance_mmr"?"논문 초록과의 문장 관련성을 우선하고(0.8), 초록을 기준으로 개인화한 개념 그래프 중심성(0.2)을 결합합니다. MMR로 중복을 줄이며, 명제 지도와 같은 순서를 사용합니다. 교과서 후보는 별도 중심성 순위입니다.":"초록을 찾지 못해 개념 그래프 중심성 기준으로 대체했습니다. 명제 지도와 같은 순서를 사용합니다."),el("p",`초록 추출: ${value.abstract?.basis||"없음"}. 레이아웃 후보이면 자동 검증된 초록 경계가 아닙니다. 중요도 역시 검증 전 추정치입니다.`));
+    inlineBasis.replaceChildren(el("summary","중요도 후보 선정 근거"),el("p",value.method==="abstract_guided_importance_mmr"?"논문 초록과의 문장 관련성을 우선하고(0.8), 초록을 기준으로 개인화한 개념 그래프 중심성(0.2)을 결합합니다. MMR로 중복을 줄이며, 읽기 지도와 같은 순서를 사용합니다. 교과서 후보는 별도 중심성 순위입니다.":"초록을 찾지 못해 개념 그래프 중심성 기준으로 대체했습니다. 읽기 지도와 같은 순서를 사용합니다."),el("p",`초록 추출: ${value.abstract?.basis||"없음"}. 레이아웃 후보이면 자동 검증된 초록 경계가 아닙니다. 중요도 역시 검증 전 추정치입니다.`));
   }catch(error){if(token===inlinePDF.request)for(const pane of Object.values(inlinePDF.panes))pane.status.textContent="강조 후보를 불러오지 못했습니다: "+error.message;}
 }
 

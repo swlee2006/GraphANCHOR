@@ -1,18 +1,18 @@
 "use strict";
 const semanticUI={active:false,result:null,cy:null,request:0,poll:null,run:null,expanded:new Set()};
-const semanticTab=el("button","명제 KG");semanticTab.id="semantic-tab";semanticTab.setAttribute("aria-pressed","false");modes.append(semanticTab);
+const semanticTab=el("button","문장 KG");semanticTab.id="semantic-tab";semanticTab.setAttribute("aria-pressed","false");modes.append(semanticTab);
 const semanticScreen=el("section",undefined,"semantic-workspace");semanticScreen.id="semantic-workspace";semanticScreen.hidden=true;
 const semanticToolbar=el("div",undefined,"semantic-toolbar"),semanticStatus=el("span","", "semantic-status");
 const semanticGenerate=el("button",undefined,"secondary"),semanticIcon=el("i");semanticIcon.dataset.lucide="refresh-cw";semanticGenerate.append(semanticIcon,document.createTextNode("의미 분석"));
-const semanticFit=el("button",undefined,"icon-button"),semanticFitIcon=el("i");semanticFitIcon.dataset.lucide="scan";semanticFit.append(semanticFitIcon);semanticFit.title="명제 지도 전체 보기";
+const semanticFit=el("button",undefined,"icon-button"),semanticFitIcon=el("i");semanticFitIcon.dataset.lucide="scan";semanticFit.append(semanticFitIcon);semanticFit.title="읽기 지도 전체 보기";
 const semanticBudget=el("input");semanticBudget.type="range";semanticBudget.min=6;semanticBudget.max=30;semanticBudget.step=2;semanticBudget.value=10;semanticBudget.id="semantic-limit";
-const semanticBudgetLabel=el("label","표시 명제"),semanticBudgetValue=el("output","10");semanticBudgetLabel.append(semanticBudget,semanticBudgetValue);
+const semanticBudgetLabel=el("label","표시 문장"),semanticBudgetValue=el("output","10");semanticBudgetLabel.append(semanticBudget,semanticBudgetValue);
 let semanticDebounce;semanticBudget.oninput=()=>{semanticBudgetValue.value=semanticBudget.value;clearTimeout(semanticDebounce);semanticDebounce=setTimeout(loadSemantic,220);};
 semanticToolbar.append(semanticStatus,semanticBudgetLabel,semanticGenerate,semanticFit);
 const semanticNotice=el("p","점선은 미검토 의미 관계 후보입니다. 모순 후보는 기본 지도에서 보류합니다. 교과서 설명의 충분성이나 학생의 준비도를 판정한 결과는 아닙니다.","semantic-notice");
 const semanticCanvas=el("div",undefined,"semantic-canvas");semanticCanvas.id="semantic-graph";
 const semanticLegend=el("div",undefined,"semantic-legend");
-for(const [color,label] of [["#5188bb","교과서 명제"],["#d87a8a","논문 명제"],["#9877c2","내용 일치 후보"],["#43836e","방향성 함의 후보"],["#b88235","조건·범위 차이"],["#a64e53","상충 후보"]]){
+for(const [color,label] of [["#5188bb","교과서 문장"],["#d87a8a","논문 문장"],["#9877c2","내용 일치 후보"],["#43836e","방향성 함의 후보"],["#b88235","조건·범위 차이"],["#a64e53","상충 후보"]]){
   const item=el("span"),swatch=el("b");swatch.style.backgroundColor=color;item.append(swatch,document.createTextNode(label));semanticLegend.append(item);
 }
 const semanticInspector=el("section",undefined,"semantic-inspector");semanticInspector.id="semantic-inspector";semanticInspector.hidden=true;
@@ -96,7 +96,7 @@ function drawSemantic(){
   // Keep source organization stable and resolve labels using the shared layout tool.
   separateLabels(cy);cy.resize();cy.fit(undefined,35);
   cy.on("tap",'node[kind="claim"]',event=>inspectSemanticClaim(event.target.data("claim")));
-  cy.on("tap",'node[kind="concept"]',event=>{const n=event.target;semanticInspector.hidden=false;semanticInspector.replaceChildren(el("h3",n.data("label")),el("p","원문 명제에 표기로 참여한 개념입니다."));});
+  cy.on("tap",'node[kind="concept"]',event=>{const n=event.target;semanticInspector.hidden=false;semanticInspector.replaceChildren(el("h3",n.data("label")),el("p","원문 문장에 표기로 참여한 개념입니다."));});
   cy.on("tap",'edge[kind="relation"]',event=>inspectSemanticRelation(event.target.data("relation")));
   cy.on("mouseover","node",event=>{cy.elements().addClass("faded");event.target.closedNeighborhood().removeClass("faded");});cy.on("mouseout","node",()=>cy.elements().removeClass("faded"));
   semanticCanvas.onwheel=event=>{event.preventDefault();if(event.ctrlKey){const r=semanticCanvas.getBoundingClientRect();cy.zoom({level:Math.max(.1,Math.min(2.5,cy.zoom()*Math.exp(-event.deltaY*.008))),renderedPosition:{x:event.clientX-r.left,y:event.clientY-r.top}});}else cy.panBy({x:-event.deltaX,y:-event.deltaY});};

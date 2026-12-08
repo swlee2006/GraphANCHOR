@@ -4,7 +4,7 @@ const focusedStatus=el("div",undefined,"event-status");focusedStatus.id="focused
 eventStatus.after(focusedStatus);
 const relationTypeLabels={definition:"정의",property:"속성·구조",mechanism:"기전",procedure:"절차",observation:"관측",comparison:"비교",model_principle:"모형·원리",recommendation:"권고"};
 const relationFunctionLabels={defines_term:"용어 정의",explains_mechanism:"작동 원리 설명",describes_method:"방법 설명",evidence_for:"주장 근거",elaborates:"내용 구체화",qualifies:"조건·한계",contrasts:"대조",related_only:"주제 관련",undetermined:"관계 미확인"};
-const relationContentLabels={same_claim:"같은 주장 후보",left_entails_right:"앞 명제에서 뒤 명제로 함의 후보",right_entails_left:"뒤 명제에서 앞 명제로 함의 후보",different_claim:"서로 다른 주장",incompatible:"양립 불가 후보",undetermined:"주장 대응 미확인"};
+const relationContentLabels={same_claim:"같은 주장 후보",left_entails_right:"앞 문장에서 뒤 문장으로 함의 후보",right_entails_left:"뒤 문장에서 앞 문장으로 함의 후보",different_claim:"서로 다른 주장",incompatible:"양립 불가 후보",undetermined:"주장 대응 미확인"};
 
 function focusedParams(){
   return new URLSearchParams({limit:String(focusedRelations.expanded?Number(eventLimit.value):Math.min(3,Number(eventLimit.value))),
@@ -23,7 +23,7 @@ async function loadFocusedRelations(auto=true){
     focusedRelations.data=value;
     const valid=value.counts.valid||0,pending=value.counts.not_analyzed||0;
     const failed=value.pairs.length-valid-pending,running=["queued","running"].includes(value.status);
-    focusedStatus.textContent=`핵심 명제 관계 · ${value.scope.selected_sentences}개 목표 · ${value.pairs.length}쌍 · 완료 ${valid} · 미분석 ${pending}${failed?` · 실패 ${failed}`:""}${running?" · Qwen 분석 중":""}`;
+    focusedStatus.textContent=`핵심 문장 관계 · ${value.scope.selected_sentences}개 목표 · ${value.pairs.length}쌍 · 완료 ${valid} · 미분석 ${pending}${failed?` · 실패 ${failed}`:""}${running?" · Qwen 분석 중":""}`;
     if(value.scope.D_typing?.not_analyzed)focusedStatus.textContent+=` · D 유형 미분석 사건 ${value.scope.D_typing.not_analyzed}개 (기존 결과)`;
     if(!value.llm_available&&pending)focusedStatus.textContent+=" · 서버 연결 설정 필요";
     if(value.job?.status==="failed")focusedStatus.textContent+=" · 서버 요청 실패";
@@ -35,7 +35,7 @@ async function loadFocusedRelations(auto=true){
       if(run!==state.run)return;
       focusedRelations.poll=setTimeout(()=>loadFocusedRelations(),1500);
     }else if(running)focusedRelations.poll=setTimeout(()=>loadFocusedRelations(),1500);
-  }catch(error){if(request===focusedRelations.request)focusedStatus.textContent="명제 관계 · "+error.message;}
+  }catch(error){if(request===focusedRelations.request)focusedStatus.textContent="문장 관계 · "+error.message;}
 }
 
 async function expandFocusedRelations(button){
@@ -80,12 +80,12 @@ function drawFocusedRelationEdges(rows){
 function renderFocusedRelations(){
   if(!eventUI.result)return;
   const section=el("section",undefined,"focused-relations-panel");section.id="focused-relations-panel";
-  section.append(el("h4","명제 사이의 관계"));
+  section.append(el("h4","문장 사이의 관계"));
   const value=focusedRelations.data,cid=eventUI.selectedConcept;
   const claim=eventUI.result.claims.find(c=>c.event_id===eventUI.focusClaim);
   const rows=(value?.pairs||[]).filter(r=>cid?[...r.pair.left.concept_ids,...r.pair.right.concept_ids].includes(cid):
     claim?[r.pair.left.id,r.pair.right.id].includes(claim.proposition_id):false);
-  if(!claim&&!cid)section.append(el("p","핵심 명제 관계 개요","concept-muted"));
+  if(!claim&&!cid)section.append(el("p","핵심 문장 관계 개요","concept-muted"));
   const shown=claim||cid?rows:(value?.pairs||[]);
   for(const row of shown){
     if(row.status!=="valid")continue;
@@ -105,7 +105,7 @@ function renderFocusedRelations(){
     section.append(detail);
   }
   if(!shown.some(r=>r.status==="valid"))section.append(el("p","이 범위에서 완료된 관계 분석이 없습니다.","concept-muted"));
-  const more=el("button",undefined,"secondary"),plus=el("i");plus.dataset.lucide="plus";more.append(plus,document.createTextNode(claim||cid?"선택한 지식의 연결 추가 분석":"핵심 명제 연결 추가 분석"));more.id="focused-relations-expand";
+  const more=el("button",undefined,"secondary"),plus=el("i");plus.dataset.lucide="plus";more.append(plus,document.createTextNode(claim||cid?"선택한 지식의 연결 추가 분석":"핵심 문장 연결 추가 분석"));more.id="focused-relations-expand";
   more.disabled=!value?.llm_available||["queued","running"].includes(value?.status);more.onclick=()=>expandFocusedRelations(more);section.append(more);
   const audit=el("details");audit.append(el("summary","선택 범위와 미분석 영역"));
   if(value)audit.append(el("p",`기존 구조화 자료 ${value.scope.analyzed_source_units}개 단위 중 목표 ${value.scope.selected_sentences}개와 직접 연결된 ${value.pairs.length}쌍만 선택했습니다. 미분석은 지식 부재가 아닙니다.`),
@@ -199,7 +199,7 @@ function highlightReadingUnit(unit){
 }
 function readingUnitName(unit){
   const type=unit.types[0],peers=typedKnowledgeUnits().filter(u=>u.types.includes(type));
-  return (relationTypeLabels[type]||"관련")+" 명제 "+(peers.findIndex(u=>u.id===unit.id)+1);
+  return (relationTypeLabels[type]||"관련")+" 문장 "+(peers.findIndex(u=>u.id===unit.id)+1);
 }
 function readingLabel(cid){
   return focusedRelations.data?.knowledge?.concept_labels?.[cid]||eventUI.result?.participant_labels?.[cid]||eventUI.result?.nodes.find(n=>n.id===cid)?.label||cid;
@@ -252,11 +252,11 @@ function readingKnowledgeEntry(unit,definition=false){
   title.onclick=()=>highlightReadingUnit(selectedReadingUnit?.id===unit.id?null:unit);header.append(title);
   const actions=el("span",undefined,"reading-entry-actions");actions.append(typedSourceButton(unit));
   const copy=el("button",undefined,"icon-button"),copyIcon=el("i");copyIcon.dataset.lucide="copy";copy.append(copyIcon);
-  copy.title="원문 명제 복사";copy.setAttribute("aria-label",copy.title);
+  copy.title="원문 문장 복사";copy.setAttribute("aria-label",copy.title);
   copy.onclick=async()=>{try{await navigator.clipboard.writeText(unit.quote);copy.title="복사됨";}catch{copy.title="클립보드 접근 불가";}copy.setAttribute("aria-label",copy.title);};actions.append(copy);
   const visible=unit.event_ids.find(id=>eventUI.cy?.getElementById(id).length);
   if(visible){
-    const locate=el("button",undefined,"icon-button"),icon=el("i");icon.dataset.lucide="locate-fixed";locate.append(icon);locate.title="지도에서 명제 위치 확인";locate.setAttribute("aria-label",locate.title);
+    const locate=el("button",undefined,"icon-button"),icon=el("i");icon.dataset.lucide="locate-fixed";locate.append(icon);locate.title="지도에서 문장 위치 확인";locate.setAttribute("aria-label",locate.title);
     locate.onclick=()=>{const n=eventUI.cy.getElementById(visible);eventUI.cy.animate({center:{eles:n},duration:200});};actions.append(locate);
   }
   header.append(actions);entry.append(header);
@@ -265,7 +265,7 @@ function readingKnowledgeEntry(unit,definition=false){
   entry.append(linkedPropositionText(unit));
   const main=unit.source==="paper"&&eventUI.result.claims.find(c=>c.proposition_id===unit.id);
   const sectionLabel=unit.section_role==="abstract"?" · 초록"+(unit.abstract_basis?.includes("block")?" 후보":""):unit.section_role==="body"?" · 본문":"";
-  entry.append(el("small",`${unit.source==="base"?"교과서":"논문"}${sectionLabel} · PDF p. ${unit.pdf_page||"?"}${main?" · 논문 핵심 명제 "+main.number:""}`,"reading-source"));
+  entry.append(el("small",`${unit.source==="base"?"교과서":"논문"}${sectionLabel} · PDF p. ${unit.pdf_page||"?"}${main?" · 논문 핵심 문장 "+main.number:""}`,"reading-source"));
   const extra=el("details",undefined,"reading-extra");extra.append(el("summary","추가 정보"));
   const scope=scopedRoles(unit,focusedRelations.typeFocus==="all"?null:focusedRelations.typeFocus).filter(s=>["resolved","partially_resolved"].includes(s.status));
   if(scope.length){
@@ -283,7 +283,7 @@ function readingKnowledgeEntry(unit,definition=false){
   const inline=new Set((unit.mentions||[]).filter(m=>m.basis!=="resolved_reference_candidate").map(m=>m.concept_id));
   const references=unit.concept_ids.filter(id=>id!==eventUI.selectedConcept&&!inline.has(id));
   if(references.length){const links=el("div",undefined,"reading-references");links.append(el("small","연결 개념 "));for(const cid of references)links.append(readingConceptLink(cid,readingLabel(cid)));extra.append(links);}
-  if(!visible)extra.append(el("small","현재 지도 밖의 관련 명제 · 지도에 있는 참여 개념만 강조됩니다."));
+  if(!visible)extra.append(el("small","현재 지도 밖의 관련 문장 · 지도에 있는 참여 개념만 강조됩니다."));
   if(unit.frames.every(f=>f.typing_basis==="publisher_glossary_not_model_inference"))extra.append(el("small","출판사 glossary 정의"));
   else if(definition)extra.append(el("small","D 정의 후보 · 정의 대상과 의미 일치는 원문 확인 필요"));
   const links=(focusedRelations.data?.pairs||[]).filter(r=>r.status==="valid"&&[r.pair.left.id,r.pair.right.id].includes(unit.id));
@@ -310,7 +310,7 @@ function renderTypedKnowledge(){
   highlightReadingUnit(null);
   const units=scopedTypedUnits(),cid=eventUI.selectedConcept;
   const section=el("section",undefined,"typed-knowledge-panel");section.id="typed-knowledge-panel";
-  const heading=el("div",undefined,"typed-knowledge-heading");heading.append(el("h4","관련 명제"));
+  const heading=el("div",undefined,"typed-knowledge-heading");heading.append(el("h4","관련 문장"));
   const select=el("select");select.id="knowledge-type-focus";select.setAttribute("aria-label","지식 종류 강조");
   for(const [key,label] of [["all","전체"],...Object.entries(typeUsageNames)]){
     const option=el("option",label);option.value=key;select.append(option);
@@ -318,8 +318,8 @@ function renderTypedKnowledge(){
   select.value=focusedRelations.typeFocus;select.onchange=()=>{focusedRelations.typeFocus=select.value;renderConceptInspector();};heading.append(select);section.append(heading);
   const definitionsShown=new Set();
   const shown=new Set(definitionsShown);
-  const groups=cid?[["about","선택한 개념을 다루는 명제"],["reference","비교·설명에 사용된 명제"],
-    ["outcome","결과·측정 항목으로 등장한 명제"],["participant","함께 등장한 명제"],["unknown","대상 확인이 필요한 명제"]]:[["overview","관련 명제"]];
+  const groups=cid?[["about","선택한 개념을 다루는 문장"],["reference","비교·설명에 사용된 문장"],
+    ["outcome","결과·측정 항목으로 등장한 문장"],["participant","함께 등장한 문장"],["unknown","대상 확인이 필요한 문장"]]:[["overview","관련 문장"]];
   for(const [role,label] of groups){
     const matching=units.filter(u=>!shown.has(u.id)&&(focusedRelations.typeFocus==="all"||u.types.includes(focusedRelations.typeFocus))&&unitScopeRole(u)===role);if(!matching.length)continue;
     const group=el("section",undefined,"reading-type-group");group.dataset.scopeGroup=role;
@@ -329,8 +329,8 @@ function renderTypedKnowledge(){
     }
     section.append(group);
   }
-  if(!units.some(u=>u.types.length))section.append(el("p","이 범위에는 아직 유형이 분류된 명제가 없습니다.","concept-muted"));
-  else if(focusedRelations.typeFocus!=="all"&&!units.some(u=>u.types.includes(focusedRelations.typeFocus)))section.append(el("p","현재 분석 범위에서 이 유형으로 분류된 명제가 없습니다.","concept-muted"));
+  if(!units.some(u=>u.types.length))section.append(el("p","이 범위에는 아직 유형이 분류된 문장이 없습니다.","concept-muted"));
+  else if(focusedRelations.typeFocus!=="all"&&!units.some(u=>u.types.includes(focusedRelations.typeFocus)))section.append(el("p","현재 분석 범위에서 이 유형으로 분류된 문장이 없습니다.","concept-muted"));
   section.append(el("small","본문 유형은 D 분석 후보이며 glossary는 출판사 정의입니다. 미분류·검색 누락은 지식 부재가 아닙니다."));
   const definition=eventDetails.querySelector("#concept-definition");
   if(definition)definition.after(section);

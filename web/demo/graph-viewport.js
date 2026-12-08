@@ -7,6 +7,8 @@
     function limits(){
       const nodes=cy.nodes().filter(n=>n.visible());if(!nodes.length||!cy.width()||!cy.height())return null;
       const box=nodes.boundingBox({includeLabels:true,includeOverlays:false}),zoom=cy.zoom(),padding=24;
+      const enclosure=cy.scratch('readingEnclosureBounds'),painted=typeof enclosure==='function'?enclosure():enclosure;
+      if(painted){box.x1=Math.min(box.x1,painted.x1);box.x2=Math.max(box.x2,painted.x2);box.y1=Math.min(box.y1,painted.y1);box.y2=Math.max(box.y2,painted.y2);}
       function axis(low,high,extent){
         if((high-low)*zoom<=extent-2*padding){const center=extent/2-(low+high)*zoom/2,travel=Math.min(80,extent*.12);return {min:center-travel,max:center+travel};}
         return {min:extent-padding-high*zoom,max:padding-low*zoom};

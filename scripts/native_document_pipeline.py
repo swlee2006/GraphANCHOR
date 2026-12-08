@@ -38,6 +38,12 @@ def analyze(run, stage, resume=False):
         write_json(event_pointer, dict(directory=relative))
     write_json(analysis / "event_status.json", dict(status="complete", provider="qwen", preview_ready=True))
     prepare_textbook(run,stage,resume)
+    try:
+        from paper_support import execute as prepare_paper_support
+        stage("paper_support",lambda:prepare_paper_support(run))
+        (analysis/"paper_support/unavailable.json").unlink(missing_ok=True)
+    except Exception as exc:
+        atomic_json(analysis/"paper_support/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="paper_support_unassessed_not_absent"))
     # The integrated map consumes saved D/E directly. Whole-document prose
     # synthesis remains available through the explicit flow-analysis endpoint.
     from run_reading_questions import execute as prepare_questions
@@ -66,6 +72,16 @@ def prepare_textbook(run,stage,resume=False):
             except Exception as fallback:
                 atomic_json(analysis / "document_background/unavailable.json", dict(status="failed",
                     error_type=type(fallback).__name__, policy="background_unassessed_not_absent"))
+        # Optional enrichment failure must not discard the completed original review.
+        try:
+            from prepared_background import read_prepared
+            from reading_foundations import enrich
+            base=read_prepared(run,include_enrichment=False)
+            if base:
+                stage("textbook_foundations",lambda:enrich(run,base))
+                (analysis/"reading_foundations/unavailable.json").unlink(missing_ok=True)
+        except Exception as exc:
+            atomic_json(analysis/"reading_foundations/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="prior_verified_background_preserved"))
 
 def pipeline(args):
     """Only uploads select this branch; it has no PURE environment requirement."""

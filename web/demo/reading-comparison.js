@@ -56,13 +56,13 @@ function renderComparisonSummary(value){
   for(const [title,text] of [
     ["자료별 분석","교과서 범위와 논문을 각각 분석하고 출처별 노드·관계를 보존"],
     ["출처 대응","같은 표기와 관계 후보로 연결하되 출처 ID와 근거는 분리 유지"],
-    ["원문 명제 구조화","각 원문 문장에서 술어·참여 역할을 분석하고 사건별로 개념 연결"]]){
+    ["원문 문장 구조화","각 원문 문장에서 술어·참여 역할을 분석하고 사건별로 개념 연결"]]){
     const step=el("li");step.append(el("strong",title),el("span",text));flow.append(step);
   }
   const open=el("button",undefined,"secondary"),icon=el("i");icon.dataset.lucide="git-branch";
-  open.append(icon,document.createTextNode("명제 지도에서 연결 확인"));open.id="comparison-open-map";open.onclick=()=>eventTab.click();
+  open.append(icon,document.createTextNode("읽기 지도에서 연결 확인"));open.id="comparison-open-map";open.onclick=()=>eventTab.click();
   comparisonSummary.append(flow,open,
-    el("p","읽기 가능 여부는 아직 판정하지 않습니다. 공통 용어의 정의를 확인하고, 논문 명제와 연결된 배경 후보를 따라가며 복습 범위를 검토하세요.","comparison-caution"));icons();
+    el("p","읽기 가능 여부는 아직 판정하지 않습니다. 공통 용어의 정의를 확인하고, 논문 문장과 연결된 배경 후보를 따라가며 복습 범위를 검토하세요.","comparison-caution"));icons();
 }
 
 const beforeComparisonRefresh=refreshView;

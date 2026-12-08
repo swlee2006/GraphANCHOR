@@ -14,7 +14,7 @@ const pdfNext=pdfTool("chevron-right","다음 페이지",()=>loadSourcePage(pdfS
 const pdfPage=el("input");pdfPage.type="number";pdfPage.min=1;pdfPage.setAttribute("aria-label","PDF 페이지");
 pdfPage.onchange=()=>{const page=Number(pdfPage.value);if(Number.isInteger(page)&&page>=1&&page<=pdfState.total)loadSourcePage(page);else pdfPage.value=pdfState.page;};
 const pdfTotal=el("span"),pdfOriginal=el("a","원본 PDF");pdfOriginal.target="_blank";pdfOriginal.rel="noopener";
-const pdfReturn=pdfTool("locate-fixed","선택 명제로 돌아가기",()=>loadSourcePage(pdfState.event.pdf_page));
+const pdfReturn=pdfTool("locate-fixed","선택 문장으로 돌아가기",()=>loadSourcePage(pdfState.event.pdf_page));
 pdfToolbar.append(pdfPrevious,pdfPage,pdfTotal,pdfNext,pdfReturn,
   pdfTool("zoom-out","축소",()=>{pdfState.zoom=Math.max(.5,pdfState.zoom-.2);sizeSourcePage();}),
   pdfTool("zoom-in","확대",()=>{pdfState.zoom=Math.min(3,pdfState.zoom+.2);sizeSourcePage();}),pdfOriginal);
@@ -52,7 +52,7 @@ async function loadSourcePage(page){
       Object.assign(mark.style,{left:rect.x*100+"%",top:rect.y*100+"%",width:rect.width*100+"%",height:rect.height*100+"%"});pdfSheet.append(mark);
     }
     pdfStatus.textContent=meta.match_status==="matched"?"선택한 문장을 원문에서 확인했습니다.":
-      meta.match_status==="page_only"?"주변 페이지입니다. 선택 명제 위치로 돌아갈 수 있습니다.":
+      meta.match_status==="page_only"?"주변 페이지입니다. 선택 문장 위치로 돌아갈 수 있습니다.":
       "원문 페이지는 찾았지만 문장 위치를 정확히 대응하지 못했습니다. 강조 없이 원문을 표시합니다.";
     pdfSheet.dataset.matchStatus=meta.match_status;
     pdfImage.onload=()=>{if(request!==pdfState.request||!pdfDialog.open)return;pdfSheet.hidden=false;sizeSourcePage();pdfViewport.scrollTop=0;

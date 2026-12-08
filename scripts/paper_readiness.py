@@ -49,6 +49,8 @@ def inventory(run):
         raise ValueError("Paper PDF is unavailable")
     pdf_hash = digest(pdf)
     structure = _structure(str(pdf), pdf_hash)
+    from paper_figures import inventory as figure_inventory
+    figures=figure_inventory(structure,pdf_hash)
     result = dict(events=[], concepts=[], relations=[])
     raw = revision(analysis, "propositions_current.json", "propositions")
     folder = revision(analysis, "events_current.json", "events")
@@ -122,7 +124,7 @@ def inventory(run):
     source_key = fingerprint(dict(version=VERSION, pdf=pdf_hash, paragraphs=paragraphs, units=units))
     return dict(version=VERSION, source_key=source_key, title=structure["title"] or pdf.stem,
                 sections=sections, paragraphs=paragraphs, units=units, result=result,
-                blank_pages=structure["blank_pages"], textbook_valid=textbook_valid,
+                blank_pages=structure["blank_pages"], textbook_valid=textbook_valid,figures=figures,
                 excluded_roles=dict(Counter(b.get("section_role", "unknown") for b in structure["paragraphs"]
                                             if b.get("section_role") not in {"body", "abstract"})))
 
@@ -208,8 +210,13 @@ def snapshot(run):
                  for k, u in inv["units"].items()]
     from prepared_background import read_prepared
     prepared = read_prepared(run) if inv.get("textbook_valid", False) else {}
+    from paper_support import read_support
+    supporting = read_support(run, inv)
     for unit in knowledge:
         unit["preparation"] = [r for r in prepared.get("requirements", []) if r["target"] == unit["id"]]
+        unit["supporting_sentences"] = [r for r in supporting.get("links", []) if r["target"] == unit["id"]]
+    from paper_figures import attach as attach_figures
+    figures=attach_figures(inv.get('figures',[]),knowledge)
     by_id = {u["id"]: u for u in knowledge}
     paragraphs = []
     for p in inv["paragraphs"]:
@@ -242,7 +249,7 @@ def snapshot(run):
                  for e in flow.get("relations", [])]
     return dict(version=VERSION, status="complete" if flow_state == "complete" else "partial" if flow else "outline",
                 source_key=inv["source_key"], title=inv["title"], sections=sections, paragraphs=paragraphs,
-                knowledge=knowledge, preparation=dict(counts=prepared.get("counts", {}), policy=prepared.get("policy")), relations=relations, flow_status=flow_state,retrieval_review=retrieval_review_state(run),
+                knowledge=knowledge, figures=figures,preparation=dict(counts=prepared.get("counts", {}), policy=prepared.get("policy")), relations=relations, flow_status=flow_state,retrieval_review=retrieval_review_state(run),
                 analysis=dict(paragraphs=len(paragraphs), extraction=dict(Counter(p["extraction"] for p in paragraphs)),
                               summarized=len(summaries), knowledge_units=len(knowledge),
                               background_reviewed=sum(u["coverage"]["status"] not in {"pending", "failed"} for u in knowledge),
@@ -260,8 +267,10 @@ def source_unit(run,knowledge_id,source,page):
     """Resolve a saved source-bound quote for the existing PDF highlighter."""
     value=snapshot(run)
     candidates=[]
+    candidates.extend(f['source'] for f in value.get('figures',[]))
     for unit in value['knowledge']:
         candidates.append(unit)
+        candidates.extend(r['source'] for r in unit.get('supporting_sentences',[]))
         candidates.extend(a['unit'] for a in unit['coverage'].get('answers',[]) if a.get('unit'))
         for requirement in unit.get('preparation',[]):
             if requirement['status'] not in {'confirmed','partial'}:continue

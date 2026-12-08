@@ -79,8 +79,8 @@ window.GraphAnchorReadingOverlay=(()=>{
       const ownGroup=groups.find(g=>g.claim===claim?.event_id);
       const corners=b=>[{x:b.x1-40,y:b.y1-40},{x:b.x2+40,y:b.y1-40},{x:b.x2+40,y:b.y2+40},{x:b.x1-40,y:b.y2+40}];
       const ownPoints=ownGroup?.nodes.filter(n=>n.id()!==slot.id()).map(n=>corners(n.boundingBox({includeLabels:true}))).flat()||[];
-      const otherPolys=groups.filter(g=>g.claim!==claim?.event_id&&!g.nodes.intersection(ownGroup.nodes).length).map(g=>hull(g.nodes.map(n=>corners(n.boundingBox({includeLabels:true}))).flat()));
-      const safe=p=>!occupied.some(b=>intersects(box(p),b))&&!otherPolys.some(poly=>window.GraphAnchorReadingOverlay.intersects(hull([...ownPoints,...corners(box(p))]),poly));
+      const otherPolys=groups.filter(g=>g.claim!==claim?.event_id&&!g.nodes.intersection(ownGroup.nodes).length).map(g=>region(g.nodes.map(n=>corners(n.boundingBox({includeLabels:true}))).flat(),0));
+      const safe=p=>!occupied.some(b=>intersects(box(p),b))&&!otherPolys.some(poly=>window.GraphAnchorReadingOverlay.intersects(region([...ownPoints,...corners(box(p))],0),poly));
       const inside=candidates.filter(p=>{const b=box(p);return b.x1>=own.x1&&b.x2<=own.x2&&b.y1>=own.y1&&b.y2<=own.y2;});
       const chosen=inside.find(safe)||candidates.find(safe)||original;slot.position(chosen);occupied.push(box(chosen));
     }
@@ -102,6 +102,14 @@ window.GraphAnchorReadingOverlay=(()=>{
       component.nodes.connectedEdges('[kind="argument"]').forEach(e=>{if(graph.hasNode(e.source().id())&&graph.hasNode(e.target().id()))graph.setEdge(e.source().id(),e.target().id());});
       dagre.layout(graph);component.nodes.forEach(n=>{const p=graph.node(n.id()),o=offsets.get(n.id());n.position({x:p.x-o.x,y:p.y-o.y});});
     }
+    // Unconnected background facets should form a compact patch beneath their
+    // own sentence, not a long artificial Dagre column beside the real graph.
+    for(const group of groups){
+      const slots=group.nodes.filter(n=>n.data('kind')==='support-space'),content=group.nodes.difference(slots);
+      if(!slots.length||!content.length)continue;
+      const b=content.boundingBox({includeLabels:true}),columns=Math.min(3,Math.ceil(Math.sqrt(slots.length))),step=112;
+      slots.forEach((n,i)=>n.position({x:(b.x1+b.x2)/2+(i%columns-(columns-1)/2)*step,y:b.y2+80+Math.floor(i/columns)*step}));
+    }
     const membership=groups.map(g=>components.findIndex(c=>c.nodes.intersection(g.nodes).length));
     // Within a connected component A may share with B and B with C while A and
     // C share nothing. Separate those unrelated hulls too, retaining source IDs and edges.
@@ -120,7 +128,7 @@ window.GraphAnchorReadingOverlay=(()=>{
     }
     let separationPasses=0;
     for(;separationPasses<600;separationPasses++){
-      const polygons=groups.map(g=>hull(g.nodes.map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1-42,y:b.y1-42},{x:b.x2+42,y:b.y1-42},{x:b.x2+42,y:b.y2+42},{x:b.x1-42,y:b.y2+42}];}).flat()));
+      const polygons=groups.map(g=>region(g.nodes.map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),42));
       const moves=new Map();let collisions=0;
       for(let i=0;i<groups.length;i++)for(let j=0;j<i;j++){
         if(membership[i]!==membership[j]||groups[i].nodes.intersection(groups[j].nodes).length)continue;
@@ -131,7 +139,11 @@ window.GraphAnchorReadingOverlay=(()=>{
       if(!collisions)break;
       cy.batch(()=>moves.forEach((m,id)=>{const n=cy.getElementById(id);n.position({x:n.position('x')+m.x/m.count,y:n.position('y')+m.y/m.count});}));
     }
-    const parts=components.sort((a,b)=>a.order-b.order).map(c=>({...c,box:c.nodes.boundingBox({includeLabels:true})}));
+    const parts=components.sort((a,b)=>a.order-b.order).map(c=>{
+      const polygons=groups.filter(g=>g.nodes.intersection(c.nodes).length).flatMap(g=>region(g.nodes.map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),42));
+      const x1=Math.min(...polygons.map(p=>p.x)),x2=Math.max(...polygons.map(p=>p.x)),y1=Math.min(...polygons.map(p=>p.y)),y2=Math.max(...polygons.map(p=>p.y));
+      return {...c,box:{x1,x2,y1,y2,w:x2-x1,h:y2-y1}};
+    });
     if(parts.length<2){clearSupportSlots(cy,claims);return {components:parts.length,separationPasses,policy:'shared_node_component_preserved'};}
     const gap=100,availableW=Math.max(300,cy.width()-70),availableH=Math.max(300,cy.height()-70);let best;
     // Place connected groups as complete shapes: unrelated hulls cannot overlap.
@@ -162,11 +174,23 @@ window.GraphAnchorReadingOverlay=(()=>{
     const half=items=>{const out=[];for(const point of items){while(out.length>1&&cross(out[out.length-2],out[out.length-1],point)<=0)out.pop();out.push(point);}return out;};
     return [...half(sorted).slice(0,-1),...half([...sorted].reverse()).slice(0,-1)];
   }
+  function region(points,pad=28){
+    // Fit one smooth ellipse to the actual node/label bounds. The enclosing
+    // scale is geometric padding, never a measure of knowledge or readiness.
+    if(!points.length)return [];
+    const x1=Math.min(...points.map(p=>p.x))-pad,x2=Math.max(...points.map(p=>p.x))+pad;
+    const y1=Math.min(...points.map(p=>p.y))-pad,y2=Math.max(...points.map(p=>p.y))+pad;
+    const cx=(x1+x2)/2,cy=(y1+y2)/2,rx=Math.max(1,(x2-x1)/2),ry=Math.max(1,(y2-y1)/2);
+    const padded=points.flatMap(p=>[{x:p.x-pad,y:p.y-pad},{x:p.x+pad,y:p.y-pad},{x:p.x+pad,y:p.y+pad},{x:p.x-pad,y:p.y+pad}]);
+    const scale=Math.max(1,...padded.map(p=>Math.hypot((p.x-cx)/rx,(p.y-cy)/ry))),out=[];
+    for(let i=0;i<64;i++){const angle=Math.PI*2*i/64;out.push({x:cx+rx*scale*Math.cos(angle),y:cy+ry*scale*Math.sin(angle)});}
+    return out;
+  }
   function outline(context,points){
     if(points.length<3)return;
     const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
     let start=mid(points[points.length-1],points[0]);context.beginPath();context.moveTo(start.x,start.y);
     points.forEach((p,i)=>{const end=mid(p,points[(i+1)%points.length]);context.quadraticCurveTo(p.x,p.y,end.x,end.y);});context.closePath();
   }
-  return Object.freeze({project,hull,outline,packClusters,intersects});
+  return Object.freeze({project,hull,region,outline,packClusters,intersects});
 })();

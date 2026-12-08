@@ -79,7 +79,7 @@ function readingBackgroundCard(candidate,claim,index){
   card.classList.toggle("is-selected",eventUI.activeBackgroundUnit===unit.id);
   card.append(header,name,readingQuote(unit));
   if(candidate.connection){
-    const row=candidate.connection.relation,prefix=candidate.connection.role==="reverse_relation"?"핵심 내용 → 배경 · ":"",note=el("small",`${prefix}${candidate.connection.role==="context_only"?"관련 배경 · 설명 관계 미확인":backgroundFunctionLabels[row.function]||"연결"} · ${row.aspect}`,"workspace-relation-note");
+    const row=candidate.connection.relation,prefix=candidate.connection.role==="reverse_relation"?"핵심 문장 → 배경 · ":"",note=el("small",`${prefix}${candidate.connection.role==="context_only"?"관련 배경 · 설명 관계 미확인":backgroundFunctionLabels[row.function]||"연결"} · ${row.aspect}`,"workspace-relation-note");
     note.title=row.explanation;card.append(note);
   }
   card.append(el("small",`PDF ${unit.pdf_page||"?"}쪽`));return card;
@@ -238,7 +238,7 @@ function renderReadingBackground(claim){
         const block=el('div',undefined,'workspace-coverage-block');block.dataset.coverage=key;block.append(el('h4',title));
         for(const row of rows){
           const item=el('article',undefined,'workspace-coverage-item');
-          const label=row.target_parts.some(p=>p.role==='assertion_relation')?'핵심 내용 전체':row.target_parts.map(p=>p.text).join(' · ');
+          const label=row.target_parts.some(p=>p.role==='assertion_relation')?'핵심 문장 전체':row.target_parts.map(p=>p.text).join(' · ');
           item.append(el('strong',label),el('p',row.explanation));
           if(row.limitation)item.append(el('small','설명하지 않는 내용 · '+row.limitation));
           block.append(item);
@@ -305,8 +305,8 @@ renderConceptInspector=function(){
   }
   eventDetails.append(history);
   const claim=value.claims.find(c=>c.event_id===eventUI.focusClaim),node=value.nodes.find(n=>n.id===eventUI.selectedConcept);
-  const head=el("header",undefined,"workspace-panel-title");head.append(el("h3",node?.label||"논문 핵심 내용"));
-  if(claim||node)head.append(readingIcon("list","핵심 내용 목록",clearConceptFocus));eventDetails.append(head);
+  const head=el("header",undefined,"workspace-panel-title");head.append(el("h3",node?.label||"논문 핵심 문장"));
+  if(claim||node)head.append(readingIcon("list","핵심 문장 목록",clearConceptFocus));eventDetails.append(head);
   if(node){
     const definitions=[...(conceptDetailEntry(node).definitions||[]),...(value.definitions[node.id]||[]).map(d=>({text:d.quote,pages:[d.pdf_page]}))];
     if(definitions.length){const definition=el("section",undefined,"workspace-definition");definition.append(knowledgeBadge("definition"),el("p",definitions[0].text));eventDetails.append(definition);}
@@ -314,14 +314,14 @@ renderConceptInspector=function(){
   if(claim){
     const members=value.events.filter(e=>claim.member_event_ids.includes(e.event_id));
     const unit=readingUnitForEvents(members),selected=el("section",undefined,"workspace-core");selected.id="concept-selected-sentence";
-    const header=el("header");header.append(el("h4",`논문 핵심 내용 ${claim.number}`));
+    const header=el("header");header.append(el("h4",`논문 핵심 문장 ${claim.number}`));
     const tools=el("div",undefined,"workspace-actions");tools.append(readingPdfButton(unit));header.append(tools);
     selected.append(header,readingQuote(unit));eventDetails.append(selected,renderReadingBackground(claim));
     const compareButton=el("button",undefined,"secondary workspace-compare"),compareIcon=el("i");compareIcon.dataset.lucide="columns-2";
     compareButton.append(compareIcon,document.createTextNode("교과서와 비교"));compareButton.onclick=()=>{sourceUI.showSets=true;overlayUI.mode='textbook';readingCompare.click();};eventDetails.append(compareButton);
   }
   const list=el(claim?"details":"section",undefined,"workspace-core-list");
-  list.append(el(claim?"summary":"h4",claim?"다른 핵심 내용":"핵심 내용 선택"));
+  list.append(el(claim?"summary":"h4",claim?"다른 핵심 문장":"핵심 문장 선택"));
   for(const item of value.claims){
     const button=el("button",undefined,"workspace-core-item");button.dataset.claimId=item.event_id;
     button.setAttribute("aria-pressed",String(item.event_id===claim?.event_id));
@@ -395,7 +395,7 @@ function readingCoreOrderEdges(value){
 }
 
 function readingLayoutKey(cy,value){
-  return ['cluster-components-v3',state.run,value.claims.map(c=>c.proposition_id).join(','),cy.nodes().filter(n=>n.data('kind')==='support-space').map(n=>n.id()).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
+  return ['rounded-clusters-v4',state.run,value.claims.map(c=>c.proposition_id).join(','),cy.nodes().filter(n=>n.data('kind')==='support-space').map(n=>n.id()).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
 }
 function arrangeReadingSources(cy,value){
   eventUI.readingScene=null;
@@ -472,7 +472,7 @@ function selectReadingBackgroundArea(point){
   if(!point)return false;
   const support=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);
   if(support){selectConceptClaim(support.claim);
-    if(support.part.preparationId){const item=[...document.querySelectorAll('[data-preparation-id]')].find(n=>n.dataset.preparationId===support.part.preparationId);item?.scrollIntoView({block:'nearest'});}
+    if(support.part.preparationId){const item=[...document.querySelectorAll('[data-preparation-id]')].find(n=>n.dataset.preparationId===support.part.preparationId);const extra=item?.closest('.readiness-more-questions');if(extra)extra.open=true;item?.scrollIntoView({block:'nearest'});}
     return true;}
   const hit=(eventUI.backgroundAreaHits||[]).filter(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2)
     .sort((a,b)=>a.box.w*a.box.h-b.box.w*b.box.h)[0];
@@ -500,11 +500,11 @@ function installClaimHighlights(cy,value){
     eventUI.claimAreaRegions=[];
     if(!claimAreaInput.checked){handles?.end();return;}
     if(typeof GraphAnchorReadingOverlay!=='undefined'){
-      const pad=Math.min(16,4+12*cy.zoom()),all=[];
+      const pad=28*cy.zoom(),all=[];
       for(const claim of value.claims){
         const group=readingEventGroup(cy,claim.member_event_ids).nodes();if(!group.length)continue;
-        const points=GraphAnchorReadingOverlay.hull(group.map(n=>{const b=n.renderedBoundingBox({includeLabels:true});return [
-          {x:b.x1-pad,y:b.y1-pad},{x:b.x2+pad,y:b.y1-pad},{x:b.x2+pad,y:b.y2+pad},{x:b.x1-pad,y:b.y2+pad}];}).flat());
+        const points=GraphAnchorReadingOverlay.region(group.map(n=>{const b=n.renderedBoundingBox({includeLabels:true});return [
+          {x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),pad);
         all.push(...points);const hovered=claim.event_id===active;
         GraphAnchorReadingOverlay.outline(context,points);context.fillStyle=hovered?'rgba(190,87,100,.12)':'rgba(190,87,100,.045)';
         context.strokeStyle=hovered?'#b75f70':'rgba(183,95,112,.5)';context.lineWidth=hovered?2.2:1.1;context.fill();context.stroke();
@@ -520,7 +520,7 @@ function installClaimHighlights(cy,value){
       eventUI.supportAreaHits=[];
       if(typeof readingSupport!=='undefined'&&readingSupport.overlay&&readingSupport.projection){
         const seen=new Set();
-        const labels={definition:'정의',property:'속성',mechanism:'기전',procedure:'절차',observation:'관찰',comparison:'비교',model_principle:'원리',recommendation:'제안'};
+        const labels={definition:'정의',property:'속성',mechanism:'작동 원리',procedure:'절차',observation:'관찰',comparison:'비교',model_principle:'원리',recommendation:'제안'};
         for(const part of readingSupport.projection.parts){
           const key=part.claim+'|'+part.event+'|'+part.text+'|'+part.function;if(seen.has(key))continue;seen.add(key);
           const ids=part.whole?readingEventGroup(cy,[part.event]).nodes().map(n=>n.id()):part.conceptIds;
@@ -568,7 +568,7 @@ function installClaimHighlights(cy,value){
       if(claim.event_id!==active)continue;
       const group=readingEventGroup(cy,claim.member_event_ids);if(!group.length)continue;
       const coreBox=bounds(group);
-      if(claim.event_id===eventUI.focusClaim)handles?.show('core:'+claim.event_id,coreBox,group.nodes(),`논문 핵심 내용 ${claim.number} 묶음 이동`);
+      if(claim.event_id===eventUI.focusClaim)handles?.show('core:'+claim.event_id,coreBox,group.nodes(),`논문 핵심 문장 ${claim.number} 묶음 이동`);
       const units=new Map();
       for(const path of value.paths.filter(p=>p.p_event_id===claim.event_id)){
         const event=value.events.find(e=>e.event_id===path.background_event_id);if(!event)continue;
@@ -658,5 +658,5 @@ loadEvents=async function(){
     const pending=eventUI.pendingBackgroundConnection,claim=eventUI.result.claims.find(c=>c.proposition_id===pending.paper_id);
     if(claim){const path=eventUI.result.paths.find(p=>p.relation_id===pending.id&&p.p_event_id===claim.event_id);eventUI.pendingBackgroundConnection=null;selectConceptClaim(claim.event_id,path?.background_event_id||null);}
   }
-  if(eventUI.result){const v=eventUI.result;eventStatus.textContent=`핵심 내용 ${v.claims.length}개 · 배경 연결 ${new Set(v.paths.map(p=>p.relation_id||p.path_id)).size}개`;}
+  if(eventUI.result){const v=eventUI.result;eventStatus.textContent=`핵심 문장 ${v.claims.length}개 · 배경 연결 ${new Set(v.paths.map(p=>p.relation_id||p.path_id)).size}개`;}
 };

@@ -9,7 +9,7 @@ function drawSeparatedTextbookMap(){
   const context=el('section');context.id='source-side-context';
   const status=el('p',undefined,'comparison-caution');status.id='overlay-status';
   const detail=el('details');detail.id='overlay-evidence';detail.append(el('summary','선택한 교과서 지식'));context.append(status,detail);compare.after(context);
-  scopeLabel.querySelector('span').textContent='논문 표시 명제';
+  scopeLabel.querySelector('span').textContent='논문 표시 문장';
   drawTextbookMap(canvas);
   if(overlayUI.cy){sourceUI.graphs.set('base',overlayUI.cy);overlayUI.cy.scratch('textbookMap',true);canvas.parentElement.querySelector('header button').onclick=()=>fitTextbookMap(overlayUI.cy);}
 }
@@ -55,8 +55,8 @@ function showTextbookUnit(unit){
     detail.append(el('h4','연결된 논문 내용'),el('blockquote',active.paper.quote),el('p',`${backgroundFunctionLabels[row.function]||'배경 연결'} · ${row.aspect}`),el('p',row.explanation));
     if(row.limitation)detail.append(el('p',row.limitation));
     if(row.scope_note)detail.append(el('p','적용 범위 · '+row.scope_note));
-    const open=readingIcon('map','명제 지도에서 이 연결 보기',()=>openReviewedMapConnection(active));
-    open.id='connection-open-map';open.classList.add('workspace-question-action');open.append(document.createTextNode('명제 지도에서 이 연결 보기'));detail.append(open);
+    const open=readingIcon('map','읽기 지도에서 이 연결 보기',()=>openReviewedMapConnection(active));
+    open.id='connection-open-map';open.classList.add('workspace-question-action');open.append(document.createTextNode('읽기 지도에서 이 연결 보기'));detail.append(open);
   }else detail.append(el('p','이 지식과 선택한 논문 내용의 설명 관계는 아직 확인되지 않았습니다.','comparison-caution'));
   detail.open=true;icons();
 }
@@ -104,7 +104,7 @@ function drawTextbookMap(canvas){
   const selectedSection=map.sections.find(s=>s.id===textbookMapUI.section);
   header.append(el('h3',chapter.title+(selectedSection?' → '+selectedSection.title:'')));
   if(selectedSection)header.append(readingIcon('arrow-left','단원 전체 보기',()=>{textbookMapUI.section=null;redrawTextbookMap();}));
-  const back=readingIcon('map','명제 지도로 돌아가기',()=>eventTab.click());header.append(back);stage.append(header);
+  const back=readingIcon('map','읽기 지도로 돌아가기',()=>eventTab.click());header.append(back);stage.append(header);
   const budget=el('input');budget.type='number';budget.min=1;budget.max=Math.max(1,map.units.length);budget.value=overlayUI.limit;budget.setAttribute('aria-label','교과서 표시 지식 수');
   const budgetLabel=el('label','표시 지식 ','textbook-map-budget');budgetLabel.append(budget);header.append(budgetLabel);
   budget.onchange=()=>{if(budget.reportValidity()){overlayUI.limit=Number(budget.value);redrawTextbookMap();}};
@@ -112,7 +112,7 @@ function drawTextbookMap(canvas){
   const shown=sorted.slice(0,overlayUI.limit);
   for(const u of sorted.filter(u=>u.proposition_id===unitId||contributes.has(u.proposition_id)))if(!shown.includes(u))shown.push(u);
   const context=el('p',`${target?'선택한 논문 내용':'분석된 논문 내용'}의 설명 연결 ${units.filter(u=>contributes.has(u.proposition_id)).length}개 · 교과서 지식 ${shown.length}/${units.length}개 표시`,'textbook-map-context');stage.append(context);
-  if(target&&!relevant.length)stage.append(el('p',candidates.length?'이 핵심 내용의 교과서 설명 연결은 아직 없습니다. 검색 후보의 단원 위치를 표시합니다.':'이 핵심 내용과 연결된 교과서 배경은 현재 분석 범위에서 확인되지 않았습니다.','textbook-map-context'));
+  if(target&&!relevant.length)stage.append(el('p',candidates.length?'이 핵심 문장의 교과서 설명 연결은 아직 없습니다. 검색 후보의 단원 위치를 표시합니다.':'이 핵심 문장과 연결된 교과서 배경은 현재 분석 범위에서 확인되지 않았습니다.','textbook-map-context'));
   const graph=el('div',undefined,'textbook-map-graph');graph.id='textbook-map-graph';stage.append(graph);canvas.append(nav,stage);
   const sections=map.sections.filter(s=>s.chapter_id===chapter.id),groups=new Map();
   for(const u of shown){if(!groups.has(u.section_id))groups.set(u.section_id,[]);groups.get(u.section_id).push(u);}

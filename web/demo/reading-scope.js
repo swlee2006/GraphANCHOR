@@ -6,7 +6,7 @@ const readingBackgroundTarget=el("select");readingBackgroundTarget.id="reading-b
 const readingTargetLabel=el("label","대상");readingTargetLabel.append(readingBackgroundTarget);
 const readingAdvanced=el("details");readingAdvanced.append(el("summary","범위·추가 분석"));
 const readingDepth=el("select");readingDepth.id="reading-depth";
-for(const [value,label] of [[0,"핵심 내용만"],[1,"검토된 배경 설명"],[2,"배경 설명 + 관련 개념 한 단계"]]){
+for(const [value,label] of [[0,"핵심 문장만"],[1,"검토된 배경 설명"],[2,"배경 설명 + 관련 개념 한 단계"]]){
   const option=el("option",label);option.value=value;readingDepth.append(option);
 }
 readingDepth.value="1";
@@ -28,7 +28,7 @@ function addReadingParams(params){
 function updateReadingControls(value){
   const scope=value.reading_scope;if(!scope)return;
   readingBackgroundTarget.replaceChildren();
-  for(const [id,label] of [["","표시된 핵심 내용 전체"],...value.claims.map(c=>[c.event_id,`논문 핵심 명제 ${c.number}`])]){
+  for(const [id,label] of [["","표시된 핵심 문장 전체"],...value.claims.map(c=>[c.event_id,`논문 핵심 문장 ${c.number}`])]){
     const option=el("option",label);option.value=id;readingBackgroundTarget.append(option);
   }
   if(value.claims.some(c=>c.event_id===readingState.backgroundTarget))readingBackgroundTarget.value=readingState.backgroundTarget;
@@ -42,7 +42,7 @@ function updateReadingControls(value){
   readingCount.max=Math.max(1,Object.values(scope.analyzed_source_counts).reduce((a,b)=>a+b,0));
   readingCount.value=scope.background_limit;readingCountValue.value=scope.background_limit||"전체";
   readingNotice.textContent=`검토된 배경 ${scope.reviewed_background_events}개 · 추가 관련 내용 ${scope.related_context_events}개`;
-  if(scope.unreviewed_claims.length)readingNotice.textContent+=` · 배경 설명 미검토 핵심 내용 ${scope.unreviewed_claims.length}개`;
+  if(scope.unreviewed_claims.length)readingNotice.textContent+=` · 배경 설명 미검토 핵심 문장 ${scope.unreviewed_claims.length}개`;
   if(scope.depth===2)readingNotice.textContent+=" · 개념 공유만으로 연결된 내용은 설명 관계로 판정하지 않음";
 }
 readingBackgroundTarget.onchange=()=>{readingState.backgroundTarget=readingBackgroundTarget.value;loadEvents();};

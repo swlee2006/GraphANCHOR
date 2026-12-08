@@ -335,12 +335,12 @@ def collect_stream(stream,model,started,deadline=300,on_progress=None):
     return accumulator.result()
 
 
-async def request_stream(request,model,started,on_progress=None,timeout_seconds=300,max_tokens=4096):
+async def request_stream(request,model,started,on_progress=None,timeout_seconds=300,max_tokens=4096,thinking_mode="disabled"):
     from openai import AsyncOpenAI
     async def generate():
         accumulator=StreamAccumulator(model,started,timeout_seconds,on_progress)
         async with AsyncOpenAI(timeout=180,max_retries=0) as client:
-            stream=await client.chat.completions.create(model=model,messages=request,temperature=0,max_tokens=max_tokens,stream=True,**generation_options(mode="disabled"))
+            stream=await client.chat.completions.create(model=model,messages=request,temperature=0,max_tokens=max_tokens,stream=True,**generation_options(mode=thinking_mode))
             async with stream:
                 async for chunk in stream:accumulator.push(chunk)
         return accumulator.result()

@@ -149,10 +149,10 @@ def parse_json(raw):
     return json.loads(wrapped.group(1) if wrapped else raw)
 
 
-def call(folder,stage,system,payload,max_tokens=4096):
+def call(folder,stage,system,payload,max_tokens=4096,thinking_mode='disabled'):
     from background_claim_relations import request_stream
     messages=[dict(role='system',content=system+'\nReturn one valid JSON object only, without Markdown, commentary or a second object.'),dict(role='user',content=json.dumps(payload,ensure_ascii=False))]
-    model=os.environ.get('OPENAI_MODEL',MODEL);key=fingerprint([VERSION,model,messages,max_tokens])
+    model=os.environ.get('OPENAI_MODEL',MODEL);key=fingerprint([VERSION,model,messages,max_tokens]+([thinking_mode] if thinking_mode!='disabled' else []))
     path=folder/'requests'/(stage+'_'+key[:18]+'.json')
     if path.is_file():
         saved=json.loads(path.read_text())
@@ -161,8 +161,8 @@ def call(folder,stage,system,payload,max_tokens=4096):
                 value=parse_json(saved['raw']);return value,dict(requests=0,cached=1,seconds=0)
             except (ValueError,TypeError):
                 atomic_json(folder/'invalid_responses'/path.name,saved)
-    start=time.perf_counter();saved=asyncio.run(request_stream(messages,model,start,max_tokens=max_tokens,timeout_seconds=240))
-    atomic_json(path,dict(saved,key=key,stage=stage))
+    start=time.perf_counter();saved=asyncio.run(request_stream(messages,model,start,max_tokens=max_tokens,timeout_seconds=240,**(dict(thinking_mode=thinking_mode) if thinking_mode!='disabled' else {})))
+    atomic_json(path,dict(saved,key=key,stage=stage,thinking_mode=thinking_mode))
     if saved.get('served_model')!=model:raise ValueError('Unexpected served model')
     if saved.get('finish_reason')!='stop':raise ValueError('Incomplete background preparation response')
     value=parse_json(saved['raw']);return value,dict(requests=1,cached=0,seconds=round(time.perf_counter()-start,3))
@@ -185,9 +185,9 @@ def initial_targets(run):
 
 def question_intent(question,fallback):
     q=question.lower()
-    if re.search(r'\bwhy\b|왜|이유',q):return 'why'
-    if re.search(r'\bwhen\b|어떤 조건|언제|조건에서',q):return 'when'
+    if re.search(r'\bwhy\b|(?:^|\s)왜(?:\s|[?!]|$)|이유',q):return 'why'
     if re.search(r'\b(compare|difference|distinguish)\b|차이|구별|구분|다른가|어떻게 다르',q):return 'compare'
+    if re.search(r'\bwhen\b|어떤 조건|언제|조건에서',q):return 'when'
     if re.search(r'정의|무엇을 뜻|무슨 뜻|어떤 의미',q):return 'what'
     if re.search(r'^how\b|어떻게|어떤 역할|작동 과정|절차',q):return 'how'
     return fallback
@@ -494,12 +494,16 @@ def reviewed_interpretations(run,report):
     return value
 
 
-def read_prepared(run):
+def read_prepared(run,include_enrichment=True):
     run=Path(run);path=run/'analysis/prepared_background/report.json'
     if not path.is_file():return {}
     value=json.loads(path.read_text());targets,_=initial_targets(run)
     if value.get('version')!=VERSION or value.get('prompt_key')!=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]) or value.get('source_key')!=fingerprint(targets) or value.get('textbook_sha256')!=digest(run/'inputs/textbook.pdf'):return {}
-    return reviewed_interpretations(run,value)
+    value=reviewed_interpretations(run,value)
+    if include_enrichment:
+        from reading_foundations import merge
+        value=merge(run,value)
+    return value
 
 
 def main():

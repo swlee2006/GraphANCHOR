@@ -5,13 +5,13 @@ function renderBackgroundRequirements(){
   if(!report)return;
   const section=el("section",undefined,"background-needs");section.id="background-needs";
   section.append(el("h4","읽기 전에 필요한 배경"));
-  section.append(el("small","명제 유형·참여 역할에서 제안한 요구 지식 가설입니다. 학생의 이해도나 필수 선수지식을 판정한 결과는 아닙니다."));
+  section.append(el("small","지식 유형·참여 역할에서 제안한 요구 지식 가설입니다. 학생의 이해도나 필수 선수지식을 판정한 결과는 아닙니다."));
   const selected=value.claims.find(c=>c.event_id===eventUI.focusClaim),cid=eventUI.selectedConcept;
   const scope=value.reading_scope;
   const goals=report.goals.filter(g=>selected?g.target.id===selected.proposition_id:cid?g.target.concept_ids.includes(cid):value.claims.some(c=>c.proposition_id===g.target.id));
   if(!goals.length)section.append(el("p","이 선택의 배경 요구는 아직 검토하지 않았습니다.","concept-muted"));
   for(const goal of goals){
-    const heading=el("button","논문 핵심 명제 "+goal.number,"concept-claim-option");
+    const heading=el("button","논문 핵심 문장 "+goal.number,"concept-claim-option");
     heading.onclick=()=>selectConceptClaim(goal.event_id);section.append(heading);
     if(!selected&&!cid){
       const base=goal.requirements.filter(n=>n.explanation_sources.includes("base")).length;

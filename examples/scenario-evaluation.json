@@ -470,5 +470,277 @@
       "Source wording and analysis judgments were preserved; this UI change is not an evidence accuracy improvement.",
       "Long source quotations and several questions can still require scrolling."
     ]
+  },
+  "reading_support_refinement": {
+    "method": "Developer simulated student reading tasks; not a participant study or independent accuracy benchmark.",
+    "source_audit": {
+      "cases": [
+        {
+          "case": "1",
+          "before": {
+            "questions": 11,
+            "supported": 8,
+            "types": {
+              "definition": 4,
+              "property": 2,
+              "comparison": 1,
+              "model_principle": 1
+            }
+          },
+          "after": {
+            "questions": 23,
+            "supported": 14,
+            "types": {
+              "definition": 5,
+              "model_principle": 2,
+              "procedure": 1,
+              "mechanism": 3,
+              "property": 2,
+              "comparison": 1
+            }
+          },
+          "rejected_questions_not_offered": 2,
+          "paper_support": 8,
+          "figures_and_tables": 5
+        },
+        {
+          "case": "2",
+          "before": {
+            "questions": 10,
+            "supported": 6,
+            "types": {
+              "property": 2,
+              "comparison": 2,
+              "definition": 2
+            }
+          },
+          "after": {
+            "questions": 24,
+            "supported": 14,
+            "types": {
+              "mechanism": 7,
+              "property": 3,
+              "comparison": 2,
+              "definition": 2
+            }
+          },
+          "rejected_questions_not_offered": 4,
+          "paper_support": 13,
+          "figures_and_tables": 5
+        },
+        {
+          "case": "3",
+          "before": {
+            "questions": 6,
+            "supported": 4,
+            "types": {
+              "definition": 2,
+              "comparison": 1,
+              "mechanism": 1
+            }
+          },
+          "after": {
+            "questions": 11,
+            "supported": 7,
+            "types": {
+              "mechanism": 4,
+              "definition": 2,
+              "comparison": 1
+            }
+          },
+          "rejected_questions_not_offered": 1,
+          "paper_support": 5,
+          "figures_and_tables": 2
+        }
+      ],
+      "limitation": "Source-reviewed offered explanation counts, not an independent gold recall/accuracy benchmark or learner readiness score. The before/after question sets differ."
+    },
+    "student_tasks": [
+      {
+        "case": 1,
+        "scenario": "지연 검사 결과를 읽고 인출·기억 유지의 배경과 실제 실험 조건을 확인한다.",
+        "load_seconds": 2.082,
+        "geometry": {
+          "claims": 5,
+          "minimum_contour_points": 64,
+          "unrelated_overlaps": 0,
+          "label_corners_outside": 0,
+          "all_regions_in_view": true
+        },
+        "blue_explanation_pixels_added": 17896,
+        "figure_caption_highlight": true,
+        "available_figures_and_tables": 5,
+        "visible_questions": 3,
+        "foundation_questions": [
+          "Q. 장기 기억에 들어간 정보는 어떤 수준에서, 얼마나 긴 시간에 걸쳐 공고화되는가?",
+          "Q. 교과서에서 회상(recall)은 다른 인출 방식(인식, 재학습)과 구별되어 어떻게 정의되는가?",
+          "Q. 교과서에서 학습(learning)은 유전자능이나 반사와 구별되어 어떻게 정의되는가?",
+          "Q. 장기 기억에서 정보가 사라지는 현상을 교과서는 어떤 관점들로 설명하는가?"
+        ],
+        "textbook_highlight": true,
+        "paper_roles": [
+          "관찰·결과"
+        ],
+        "paper_support_count": 1,
+        "paper_highlights": [
+          {
+            "match": "matched",
+            "rectangles": 9
+          }
+        ],
+        "new_evidence_in_comparison": true,
+        "comparison_return": true,
+        "original_return": true,
+        "mobile_keyboard": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      },
+      {
+        "case": 2,
+        "scenario": "가닥별 절단 결과를 읽고 일반적인 서열 인식 원리와 실제 돌연변이·절단 실험을 확인한다.",
+        "load_seconds": 2.974,
+        "geometry": {
+          "claims": 6,
+          "minimum_contour_points": 64,
+          "unrelated_overlaps": 0,
+          "label_corners_outside": 0,
+          "all_regions_in_view": true
+        },
+        "blue_explanation_pixels_added": 8162,
+        "figure_caption_highlight": true,
+        "available_figures_and_tables": 5,
+        "visible_questions": 3,
+        "foundation_questions": [
+          "Q. DNA 이중가닥에서 상보적 염기 서열이 어떻게 두 가닥을 특이적으로 인식·결합시키는가?",
+          "Q. DNA의 두 가닥이 이중나선 구조를 이루는 기본 원리는 무엇인가?",
+          "Q. 제한효소 절단효소는 특정 DNA 서열을 어떻게 인식하고 예측 가능하게 자르는가?"
+        ],
+        "textbook_highlight": true,
+        "paper_roles": [
+          "실험 설계·조건",
+          "실험 설계·조건",
+          "측정 방법"
+        ],
+        "paper_support_count": 3,
+        "paper_highlights": [
+          {
+            "match": "matched",
+            "rectangles": 4
+          },
+          {
+            "match": "matched",
+            "rectangles": 13
+          },
+          {
+            "match": "matched",
+            "rectangles": 17
+          }
+        ],
+        "new_evidence_in_comparison": true,
+        "comparison_return": true,
+        "original_return": true,
+        "mobile_keyboard": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      },
+      {
+        "case": 3,
+        "scenario": "카페인의 기억 공고화 결론을 읽고 기억 과정과 학습 후 투여·측정 조건을 구분한다.",
+        "load_seconds": 0.794,
+        "geometry": {
+          "claims": 2,
+          "minimum_contour_points": 64,
+          "unrelated_overlaps": 0,
+          "label_corners_outside": 0,
+          "all_regions_in_view": true
+        },
+        "blue_explanation_pixels_added": 38673,
+        "figure_caption_highlight": true,
+        "available_figures_and_tables": 2,
+        "visible_questions": 3,
+        "foundation_questions": [
+          "Q. 카페인 각성 작용은 아데노신 수용체 길항을 통해 어떤 신경 전달 과정을 차단하는가?",
+          "Q. 시냅스 수준에서 기억 공고화는 어떤 신경 활동과 전달물질 변화로 일어나는가?",
+          "Q. 기억의 공고화(consolidation)와 인출(retrieval)은 정보 처리 단계 중 어떤 점에서 구분되는가?",
+          "Q. 정보를 장기기억에 저장하는 과정(공고화)은 단기기억에서 장기기억으로 넘어가는 어떤 전이를 가리키는가?",
+          "Q. 장기기억(LTM)은 단기기억과 달리 어떤 저장 특성을 가지며, 어떤 기간의 기억을 포괄하는가?",
+          "Q. 해마가 새로운 학습을 장기기억으로 옮기는 공고화 과정에 관여하는 근거는 무엇인가?"
+        ],
+        "textbook_highlight": true,
+        "paper_roles": [
+          "관찰·결과",
+          "관찰·결과",
+          "관찰·결과",
+          "관찰·결과"
+        ],
+        "paper_support_count": 4,
+        "paper_highlights": [
+          {
+            "match": "matched",
+            "rectangles": 8
+          },
+          {
+            "match": "matched",
+            "rectangles": 7
+          },
+          {
+            "match": "matched",
+            "rectangles": 9
+          },
+          {
+            "match": "matched",
+            "rectangles": 118
+          }
+        ],
+        "new_evidence_in_comparison": true,
+        "comparison_return": true,
+        "original_return": true,
+        "mobile_keyboard": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      }
+    ],
+    "iterations": [
+      {
+        "round": 1,
+        "changes": [
+          "Smooth sentence enclosures; compact evidence navigation preserved."
+        ],
+        "evaluation": "Three saved-case navigation checks passed.",
+        "finding": "Three-candidate and single-source review narrowed the foundations; broadening alone admitted speculative bridges."
+      },
+      {
+        "round": 2,
+        "changes": [
+          "Question-first diverse search; joint-source answers; paper setup/measurement/results."
+        ],
+        "evaluation": "Source review found wrong intent labels, off-by-one sentence references, and incomplete source quotations.",
+        "finding": "Explicit zero-based sentence IDs, Korean intent boundaries, source integrity and narrower relevance checks were needed."
+      },
+      {
+        "round": 3,
+        "changes": [
+          "Indexed evidence, bounded inference batches, exact-quote audits, source-bound editorial narrowing, figure/table captions and callouts, compact rounded layout."
+        ],
+        "evaluation": "Three simulated student tasks passed including PDF highlighting, figure-first access, comparison return and mobile keyboard.",
+        "remaining": [
+          "Not a participant study or independent retrieval benchmark.",
+          "Figure captions/callouts are used; images are not interpreted and novelty is not scored.",
+          "The initial core sentence ranking remains abstract-guided.",
+          "Some valid needs remain unconfirmed; full-paper D latency and PDF extraction limitations remain."
+        ]
+      }
+    ],
+    "cache_recheck": {
+      "cases": 3,
+      "new_model_requests": 0
+    },
+    "test_scope": {
+      "public_unit_tests": 118,
+      "private_research_suite": "Separate historical research tests include unavailable dependencies/fixtures and pre-existing failures; not reported as fully passing."
+    }
   }
 }

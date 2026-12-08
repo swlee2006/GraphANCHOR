@@ -153,7 +153,7 @@ inspect=async function(item){
     pin.onclick=()=>{if(item.locked()){item.unlock().removeClass("pinned");graphWorkspace.pins.delete(key);}else{item.lock().addClass("pinned");graphWorkspace.pins.add(key);}saveArrangement();inspect(item);};
     const local=el("button","연결 개념만","secondary");local.onclick=()=>{graphWorkspace.local=item.id();updateGraphDisplay();state.cy.fit(state.cy.elements().filter(e=>e.visible()),75);$("inspector").hidden=true;};
     row.append(pin,local);$("inspector-body").insertBefore(row,$("inspector-body").children[1]);icons();
-    const annotation=el("p",`명제 연결 ${item.data("proposition_count")||0} · 지식 차원 ${Object.keys(item.data("knowledge_dimensions")||{}).join(", ")||"미분류"}`);
+    const annotation=el("p",`문장 연결 ${item.data("proposition_count")||0} · 지식 차원 ${Object.keys(item.data("knowledge_dimensions")||{}).join(", ")||"미분류"}`);
     $("inspector-body").append(annotation);
     if(item.data("selection_reason"))$("inspector-body").append(el("h3","선정 근거"),el("p",item.data("selection_reason")));
   }else if(item.data("family")==="explanation"){

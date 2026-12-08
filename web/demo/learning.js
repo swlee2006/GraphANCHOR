@@ -12,7 +12,7 @@ async function loadLearning(){
       $("learning-badge").textContent=`${data.objectives.length}개 목표 후보`;
       $("learning-status").textContent=data.manifest.provider==="llm"?"LLM 분석 · 독립 검토 전":"추출형 후보 · 필요성·제공 여부 미판정";
       $("generate-learning").title="새 버전으로 재분석";$("learning-audit").replaceChildren();
-      $("learning-audit").append(el("p",`CommonKADS: 도메인 → 추론 → 읽기 과제 / Competence: 요구 지식 ↔ 제공 후보 / Novak: 근거 있는 명제 / Anderson: 지식 차원 × 인지 과정`));
+      $("learning-audit").append(el("p",`CommonKADS: 도메인 → 추론 → 읽기 과제 / Competence: 요구 지식 ↔ 제공 후보 / Novak: 근거 있는 문장 / Anderson: 지식 차원 × 인지 과정`));
       $("learning-audit").append(el("p",data.manifest.provider==="llm"?"학과 LLM의 구조화 응답과 원문 인용을 검사했습니다. 필요성과 제공 판정은 검증된 정답이 아닌 모델 후보입니다.":"현재 모드는 PURE 관계와 원문 문맥을 재구성합니다. 저자의 핵심 주장이나 교육적 필수 지식을 자동 확정하지 않습니다. 분류·인지 과정은 내용/목표 템플릿의 제안입니다."));
       $("learning-audit").append(el("p","같은 용어가 나와도 같은 지식을 제공하는 것은 아닙니다. 이 화면은 학생의 숙련도나 논문의 읽기 가능 여부를 진단하지 않습니다."));
       populateObjectives();

@@ -1,12 +1,12 @@
 "use strict";
 const eventUI={active:false,result:null,cy:null,request:0,run:null,target:"",mode:"concepts",poll:null};
-const eventTab=el("button","명제 지도");eventTab.id="event-tab";eventTab.setAttribute("aria-pressed","false");modes.insertBefore(eventTab,propTab);
+const eventTab=el("button","읽기 지도");eventTab.id="event-tab";eventTab.setAttribute("aria-pressed","false");modes.insertBefore(eventTab,propTab);
 const eventScreen=el("section",undefined,"event-workspace");eventScreen.id="event-workspace";eventScreen.hidden=true;
 const eventControls=el("div",undefined,"event-controls");
-const eventGoal=el("select");eventGoal.id="event-goal";eventGoal.setAttribute("aria-label","목표 명제");
-const eventGoalLabel=el("label","논문 명제");eventGoalLabel.append(eventGoal);
+const eventGoal=el("select");eventGoal.id="event-goal";eventGoal.setAttribute("aria-label","목표 문장");
+const eventGoalLabel=el("label","논문 문장");eventGoalLabel.append(eventGoal);
 const eventLimit=el("input");eventLimit.type="range";eventLimit.min=1;eventLimit.max=1;eventLimit.value=1;eventLimit.id="event-limit";
-const eventLimitLabel=el("label","표시할 핵심 내용"),eventLimitValue=el("output","자동");eventLimitLabel.append(eventLimit,eventLimitValue);
+const eventLimitLabel=el("label","표시할 핵심 문장"),eventLimitValue=el("output","자동");eventLimitLabel.append(eventLimit,eventLimitValue);
 const eventGenerate=el("button",undefined,"secondary"),eventGenerateIcon=el("i");eventGenerateIcon.dataset.lucide="refresh-cw";eventGenerate.append(eventGenerateIcon,document.createTextNode("역할 분석"));eventGenerate.id="event-generate";
 const eventFit=el("button",undefined,"icon-button"),eventFitIcon=el("i");eventFitIcon.dataset.lucide="scan";eventFit.append(eventFitIcon);eventFit.title="전체 관계 보기";
 const eventStatus=el("div",undefined,"event-status");eventStatus.setAttribute("role","status");
@@ -14,7 +14,7 @@ const eventOverview=el("button","논문–배경 연결 개요","secondary");eve
 eventOverview.onclick=()=>{eventUI.target="";eventUI.coreLimit=0;loadEvents();};
 eventControls.append(eventOverview,eventLimitLabel,eventGenerate,eventFit);
 const eventLegend=el("div",undefined,"event-legend");
-for(const [color,label] of [["#5188bb","교과서 근거 B"],["#d87a8a","논문 명제 P"],["#e3ba50","배경 명제 후보 K"]]){
+for(const [color,label] of [["#5188bb","교과서 근거 B"],["#d87a8a","논문 문장 P"],["#e3ba50","배경 문장 후보 K"]]){
   const span=el("span"),mark=el("b");mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
 }
 const eventCanvas=el("div",undefined,"event-canvas");eventCanvas.id="event-graph";
@@ -79,7 +79,7 @@ async function loadEvents(){
       const timing=value.manifest.inference?.reused_responses?`원 사건 추출 ${value.manifest.inference.original_run_seconds}초 · ${value.manifest.context_resolution?.requests?"문맥 결과 반영·재투영":"재투영"} ${value.manifest.seconds}초`:`${value.manifest.seconds}초`;
       const inputUnit=value.manifest.D_contract?.input_unit==="paragraph"?"문단":"문장";
       const coverage=scope?` · ${inputUnit} 분석 · Qwen 요청 논문 ${scope.paper||0}/${c.candidate_counts?.paper||0} · 교과서 ${scope.base||0}/${c.candidate_counts?.base||0}${inputUnit} · 실패 ${failures} · ${timing}`:"";
-      eventStatus.textContent=`개념 ${value.nodes.filter(n=>n.kind==="concept").length}개 · 논문 명제 ${value.claims.length}개 · 표시된 배경 연결 ${value.paths.length}개 · 현재 범위에서 연결 없는 내용 ${value.gap_count}개${coverage}`;
+      eventStatus.textContent=`개념 ${value.nodes.filter(n=>n.kind==="concept").length}개 · 논문 문장 ${value.claims.length}개 · 표시된 배경 연결 ${value.paths.length}개 · 현재 범위에서 연결 없는 내용 ${value.gap_count}개${coverage}`;
       const extra=value.manifest.supplemental_textbook;
       if(extra)eventStatus.textContent+=` · ${extra.prior_evidence_retained?"최근 ":""}교과서 추가 검색 ${extra.selected_paragraphs}문단 · 출판사 정의 ${extra.publisher_definitions}개${extra.prior_evidence_retained?` · 기존 사건 근거 ${extra.prior_evidence_retained}개 유지`:""}`;
       if(value.manifest.selection?.base_limit===0)eventStatus.textContent+=" · 교과서 입력 없음: 배경 연결 미평가";
@@ -111,7 +111,7 @@ function renderEventAudit(){
   const m=eventUI.result.manifest;
   eventAuditBody.replaceChildren(el("p",m.models.model+" · "+m.models.archive_sha256.slice(0,12)+" · 원문 토큰 범위 형식 검사 (의미 정확도와 다름)"));
   for(const text of [...m.limitations,...eventUI.result.explanation_plan.limitations])eventAuditBody.append(el("p",text));
-  const selection=el("details");selection.append(el("summary","표시 명제 선정 근거"));
+  const selection=el("details");selection.append(el("summary","표시 문장 선정 근거"));
   if(m.quality_diagnostics)eventAuditBody.append(el("pre",JSON.stringify(m.quality_diagnostics,null,2)));
   if(m.context_resolution)eventAuditBody.append(el("pre",JSON.stringify(m.context_resolution,null,2)));
   selection.append(el("p",eventUI.result.selection_summary?.method==="abstract_guided_importance_mmr"?"초록 관련성(0.8)과 초록 개인화 그래프 중심성(0.2), MMR 중복 억제로 중요도 후보를 선정합니다. PDF와 같은 순위입니다. 초록 추출 및 중요도는 검토 전 추정입니다.":eventUI.result.selection_summary?.shared_with_pdf?"원문 PDF와 같은 중심성·MMR 순위를 사용합니다. 초록 미확보 시의 대체 기준이며 검증된 학습 중요도는 아닙니다.":"이전 도입 문단·구조 기준 휴리스틱입니다."));
