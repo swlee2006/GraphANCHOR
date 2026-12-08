@@ -51,12 +51,15 @@ function drawPaperRelations(context,cy,value,regions,active){
     context.save();context.strokeStyle=color;context.fillStyle=color;context.lineWidth=strong?2.8:1.5;context.globalAlpha=strong||focused?.length?1:.75;context.setLineDash(r.prominence==='detail'?[4,4]:[]);
     context.beginPath();context.moveTo(from.x,from.y);context.quadraticCurveTo(control.x,control.y,to.x,to.y);context.stroke();context.setLineDash([]);
     if(r.direction!=='none'){const angle=Math.atan2(to.y-control.y,to.x-control.x);context.beginPath();context.moveTo(to.x,to.y);context.lineTo(to.x-9*Math.cos(angle-.4),to.y-9*Math.sin(angle-.4));context.lineTo(to.x-9*Math.cos(angle+.4),to.y-9*Math.sin(angle+.4));context.closePath();context.fill();}
+    if(typeof readingMapDetailsVisible==='function'&&!readingMapDetailsVisible(cy)){context.restore();return;}
+    if([ca,cb].some(p=>p.x<0||p.y<0||p.x>cy.width()||p.y>cy.height())){context.restore();return;}
     const mid={x:.25*from.x+.5*control.x+.25*to.x,y:.25*from.y+.5*control.y+.25*to.y};
     const numbers=r.direction==='right_to_left'?`${right.number} → ${left.number}`:r.direction==='left_to_right'?`${left.number} → ${right.number}`:`${left.number} ↔ ${right.number}`;
     const text=numbers+' · '+(paperRelationLabels[r.type]||r.label);context.font='600 11px Segoe UI, Malgun Gothic, sans-serif';const width=context.measureText(text).width+14;
     const obstacles=[...(eventUI.claimLabelHits||[]),...(eventUI.supportAreaHits||[]).map(h=>h.box),...eventUI.paperRelationHits,...cy.nodes().filter(n=>n.data('kind')!=='support-space').map(n=>n.renderedBoundingBox({includeLabels:true}))];
     const overlapArea=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
-    const choices=[0,-26,26,-52,52].map(d=>({x1:Math.max(3,Math.min(cy.width()-width-3,mid.x-width/2)),y1:Math.max(3,Math.min(cy.height()-23,mid.y-10+d))})).map(p=>({...p,x2:p.x1+width,y2:p.y1+21}));
+    const choices=[0,-26,26,-52,52].map(d=>({x1:mid.x-width/2,y1:mid.y-10+d,x2:mid.x+width/2,y2:mid.y+11+d})).filter(p=>p.x1>=3&&p.y1>=3&&p.x2<=cy.width()-3&&p.y2<=cy.height()-3);
+    if(!choices.length){context.restore();return;}
     const position=choices.sort((a,b)=>obstacles.reduce((s,o)=>s+overlapArea(a,o)-overlapArea(b,o),0))[0],x=position.x1,y=position.y1;
     context.globalAlpha=1;context.fillStyle='#fafcf9';context.strokeStyle=color;context.lineWidth=.8;context.beginPath();context.roundRect(x,y,width,21,5);context.fill();context.stroke();context.fillStyle=color;context.fillText(text,x+7,y+14);context.restore();
     eventUI.paperRelationHits.push({id:r.id,x1:x,y1:y,x2:x+width,y2:y+21});

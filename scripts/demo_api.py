@@ -73,7 +73,7 @@ def create_app(run_root=None, options=None):
                             '<script defer src="/assets/source-pdf.js"></script>\n'
                             '<script defer src="/assets/reading-scope.js"></script>\n</head>')
         page=page.replace('</head>','<link rel="stylesheet" href="/assets/reading-workspace.css">\n<script defer src="/assets/reading-workspace.js"></script>\n<script defer src="/assets/reading-interactions.js"></script>\n<link rel="stylesheet" href="/assets/textbook-map.css">\n<script defer src="/assets/textbook-map.js"></script>\n</head>')
-        page=page.replace('</head>','<link rel="stylesheet" href="/assets/paper-readiness.css">\n<script defer src="/assets/paper-readiness-map.js"></script>\n<script defer src="/assets/paper-readiness.js"></script>\n<script defer src="/assets/paper-relations.js"></script>\n</head>')
+        page=page.replace('</head>','<link rel="stylesheet" href="/assets/paper-readiness.css">\n<script defer src="/assets/paper-readiness-map.js"></script>\n<script defer src="/assets/paper-readiness.js"></script>\n<script defer src="/assets/paper-relations.js"></script>\n<script defer src="/assets/reading-map-navigation.js"></script>\n</head>')
         return HTMLResponse(page.replace("<body>", '<body class="kg-focus">'))
 
     @app.get("/api/runs")

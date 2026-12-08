@@ -2314,5 +2314,112 @@
       "Scope checks do not detect all scientific misconceptions.",
       "Existing paper D was reused; its initial analysis time is not improved."
     ]
+  },
+  "map_navigation_20261208": {
+    "method": "Developer simulated student tasks on saved cases; not a usability study or semantic accuracy benchmark.",
+    "cases": [
+      {
+        "case": 1,
+        "overview": {
+          "details": false,
+          "hidden": true,
+          "labels": 7,
+          "claims": 7,
+          "relationLabels": 0,
+          "mini": false
+        },
+        "same_graph_and_positions": true,
+        "live_graph_pixels": 14630,
+        "blue_pixels_added": 5324,
+        "minimap_keyboard": true,
+        "chapter_navigation": true,
+        "source_highlight": true,
+        "return_to_selection": true,
+        "mobile_no_overflow": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      },
+      {
+        "case": 2,
+        "overview": {
+          "details": false,
+          "hidden": true,
+          "labels": 8,
+          "claims": 8,
+          "relationLabels": 0,
+          "mini": false
+        },
+        "same_graph_and_positions": true,
+        "live_graph_pixels": 16898,
+        "blue_pixels_added": 5218,
+        "minimap_keyboard": true,
+        "chapter_navigation": true,
+        "source_highlight": true,
+        "return_to_selection": true,
+        "mobile_no_overflow": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      },
+      {
+        "case": 3,
+        "overview": {
+          "details": false,
+          "hidden": true,
+          "labels": 8,
+          "claims": 8,
+          "relationLabels": 0,
+          "mini": false
+        },
+        "same_graph_and_positions": true,
+        "live_graph_pixels": 19156,
+        "blue_pixels_added": 34268,
+        "minimap_keyboard": true,
+        "chapter_navigation": true,
+        "source_highlight": true,
+        "return_to_selection": true,
+        "mobile_no_overflow": true,
+        "page_errors": [],
+        "model_requests": [],
+        "new_windows": []
+      }
+    ],
+    "direct_comparison_canvas_selection_and_rapid_return": true,
+    "iterations": [
+      {
+        "round": 1,
+        "finding": "Reparenting the Cytoscape DOM surface stopped its renderer despite unchanged nodes and positions.",
+        "fix": "Explicitly unmount and mount the same graph, preserving styles and custom overlays; verify native canvas pixels."
+      },
+      {
+        "round": 2,
+        "finding": "Late-added background slots missed zoom styling; chapter evidence and graph-analysis counts could contradict each other.",
+        "fix": "Apply zoom text visibility to added elements; group verified sources by actual chapter and section, distinguish citation presence from graph analysis."
+      },
+      {
+        "round": 3,
+        "finding": "A late comparison response could move the map away after returning; duplicated source disclosures increased clutter.",
+        "fix": "Guard asynchronous mounting against current view and run; use one chapter-grouped source list; verify direct entry, canvas selection and rapid return."
+      }
+    ],
+    "regressions": {
+      "automated_unit_tests": 139,
+      "paper_relation_cases_passed": 3,
+      "full_reading_task_cases_passed": 3
+    },
+    "student_scenario_assessment": {
+      "benefits": [
+        "Overview shows paper structure and blue explanation distribution without small concept labels.",
+        "Zoom retains spatial context through the minimap.",
+        "Comparison uses the same graph and layout; source chapters and original evidence are reachable without a new window."
+      ],
+      "limitations": [
+        "Developer simulation only; no student participants or validated learning/readiness measurement.",
+        "Some textbook sections contain verified quotations but no structured graph analysis; the UI preserves this distinction.",
+        "Mobile comparison stacks the two maps vertically, limiting simultaneous comparison.",
+        "This UI change does not improve extraction accuracy or initial analysis time."
+      ]
+    }
   }
 }

@@ -13,7 +13,12 @@ def main():
                 if route.request.method=='POST':posts.append(route.request.url);route.abort()
                 else:route.continue_()
             page.route('**/api/**',guard);page.goto(a.url+f'/kg?run=e3062026-1111-4111-8111-{n:012d}')
-            page.wait_for_function('readingSupport.value!==null && eventUI.paperRelationHits?.length>0')
+            page.wait_for_function('readingSupport.value!==null && eventUI.cy?.scratch("readingNavigation")===true')
+            page.wait_for_timeout(100)
+            assert page.evaluate('eventUI.paperRelationHits.length')==0
+            # Inspect a reviewed pair before testing the detail-level label hit target.
+            page.evaluate('openPaperRelation(eventUI.result.paper_relations.relations[0].id)')
+            page.wait_for_function('eventUI.paperRelationHits.length>0')
             data=page.evaluate('({packing:eventUI.clusterPacking,review:eventUI.result.paper_relations,claims:eventUI.result.claims.map(c=>({id:c.proposition_id,event:c.event_id}))})')
             assert data['packing'].get('relations',0)>0,data['packing']
             assert data['review']['reviewed_pairs']+data['review'].get('unassessed_pairs',0)==len(data['claims'])*(len(data['claims'])-1)//2

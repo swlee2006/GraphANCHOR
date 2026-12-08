@@ -120,13 +120,13 @@ function renderEventAudit(){
 }
 let conceptResizeTimer;
 new ResizeObserver(()=>{
-  if(eventUI.active&&eventUI.result&&eventUI.layoutMobile!==(innerWidth<=650)){drawEvents();return;}
+  if(eventUI.active&&!eventUI.cy?.scratch('preserveReadingPositions')&&eventUI.result&&eventUI.layoutMobile!==(innerWidth<=650)){drawEvents();return;}
   eventUI.cy?.resize();
   if(eventUI.resizingPanels){eventUI.layoutWidth=eventUI.cy?.width();eventUI.layoutHeight=eventUI.cy?.height();return;}
   if(eventUI.active&&eventUI.settled){
     clearTimeout(conceptResizeTimer);conceptResizeTimer=setTimeout(()=>{
       const cy=eventUI.cy;if(!cy||cy.destroyed()||!eventUI.active)return;
-      if(Math.abs(cy.width()-(eventUI.layoutWidth||0))>70||Math.abs(cy.height()-(eventUI.layoutHeight||0))>70)arrangeViewportConcepts(cy);
+      if(!cy.scratch('preserveReadingPositions')&&(Math.abs(cy.width()-(eventUI.layoutWidth||0))>70||Math.abs(cy.height()-(eventUI.layoutHeight||0))>70))arrangeViewportConcepts(cy);
       fitConceptMap();
     },180);
   }

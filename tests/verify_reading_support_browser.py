@@ -74,8 +74,8 @@ def main():
             record['paper_highlights']=support_highlights
             page.screenshot(path=str(a.output/f'case-{n}-support.png'),full_page=True)
             page.locator('#reading-evidence-compare').click();page.wait_for_function('!eventUI.active && sourceUI.result!==null');assert page.evaluate('sourceUI.reading.params.target')==selected
-            page.locator('#comparison-foundation-sources>summary').click()
-            compared=page.locator('#comparison-foundation-sources>details').first;compared.locator('summary').click()
+            compared=page.locator('#comparison-reading-sources>details').first
+            if compared.get_attribute('open') is None:compared.locator('summary').click()
             assert compared.locator('.readiness-source blockquote').first.is_visible()
             compared.locator('.readiness-highlight').first.click();page.wait_for_selector('#source-pdf-dialog[open] .source-pdf-sheet:not([hidden])')
             assert page.locator('#source-pdf-dialog .source-pdf-highlight').count()>0

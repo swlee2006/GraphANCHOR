@@ -110,6 +110,7 @@ function fitReadingRegions(claims,extraIds=[]){
   const x1=Math.min(...points.map(p=>p.x)),x2=Math.max(...points.map(p=>p.x)),y1=Math.min(...points.map(p=>p.y)),y2=Math.max(...points.map(p=>p.y));
   const padding=innerWidth<=650?16:30,zoom=Math.min(1.4,(cy.width()-padding*2)/Math.max(1,x2-x1),(cy.height()-padding*2)/Math.max(1,y2-y1));
   cy.viewport({zoom,pan:{x:cy.width()/2-(x1+x2)*zoom/2,y:cy.height()/2-(y1+y2)*zoom/2}});
+  if(!eventUI.focusClaim&&claims.length===graphValue.claims.length)cy.scratch('readingOverviewZoom',cy.zoom());
 }
 fitConceptMap=function(){
   supportBeforeFit();
@@ -296,9 +297,7 @@ function renderReadinessUnit(unit){
     item.append(more);(index<3?card:extraQuestions).append(item);
   }
   if(requirements.length>3)card.append(extraQuestions);
-  const legacy=el('details',undefined,'readiness-legacy');legacy.append(el('summary',requirements.length?'다른 교과서 연결 살펴보기':'교과서 연결 검토'));
-  const old=renderLegacyReadinessUnit(unit);legacy.append(old);card.append(legacy);
-  if(!requirements.length)card.insertBefore(el('p','아직 확인된 교과서 근거가 없습니다.','readiness-scope-label'),legacy);
+  if(!requirements.length)card.append(el('p','아직 확인된 교과서 근거가 없습니다.','readiness-scope-label'));
   return card;
 }
 
