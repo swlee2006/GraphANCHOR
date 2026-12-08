@@ -2571,5 +2571,52 @@
         "Test whether real students distinguish textbook foundations from the novel paper result and from unreviewed content."
       ]
     }
+  },
+  "reading_blue_right_inspector_20261209": {
+    "method": "Developer simulated saved-case UI tasks; no student study.",
+    "cases": [
+      {
+        "case": 1,
+        "stays_in_reading_map": true,
+        "exact_source_in_right_panel": true,
+        "source_pdf_highlight": true,
+        "no_comparison_request": true,
+        "same_graph_and_positions": true,
+        "page_errors": []
+      },
+      {
+        "case": 2,
+        "stays_in_reading_map": true,
+        "exact_source_in_right_panel": true,
+        "source_pdf_highlight": true,
+        "no_comparison_request": true,
+        "same_graph_and_positions": true,
+        "page_errors": []
+      },
+      {
+        "case": 3,
+        "stays_in_reading_map": true,
+        "exact_source_in_right_panel": true,
+        "source_pdf_highlight": true,
+        "no_comparison_request": true,
+        "same_graph_and_positions": true,
+        "page_errors": []
+      }
+    ],
+    "comparison_and_trackpad_regression": {
+      "method": "Developer simulated Cas9 source-location tasks; not a participant study.",
+      "reading_blue_stays_in_map_and_shows_right_inspector": true,
+      "comparison_blue_opens_left_location": true,
+      "anchored_node_blue_patch_click": true,
+      "two_different_source_locations": true,
+      "same_graph_and_positions": true,
+      "trackpad_scroll_before": 100,
+      "trackpad_scroll_after": 450,
+      "textbook_graph_did_not_pan": true,
+      "page_errors": []
+    },
+    "unit_tests": 140,
+    "interaction_contract": "Reading map blue click stays in reading map and reveals exact textbook evidence in right inspector. Comparison map blue click locates evidence in left textbook map.",
+    "limits": "Developer UI simulation only. No change to scientific explanations, extraction accuracy or individual learning-readiness assessment."
   }
 }

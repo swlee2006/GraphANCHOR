@@ -183,9 +183,13 @@ redrawTextbookMap=function(){if(sharedReadingComparison.sourceLocation&&(textboo
 let pendingReadingSupportLocation=null;
 function openReadingSupportLocation(part,claim){
   if(!part.source?.quote)return false;
+  eventUI.selectedConcept=null;
+  if(!sharedReadingComparison.active){
+    pendingReadingSupportLocation=null;selectConceptClaim(claim);
+    openReadingSupportInInspector(part);return true;
+  }
   pendingReadingSupportLocation={run:state.run,claim,source:part.source,preparationId:part.preparationId};
-  selectConceptClaim(claim);
-  if(sharedReadingComparison.active)applyReadingSupportLocation();else readingCompare.click();
+  selectConceptClaim(claim);applyReadingSupportLocation();
   return true;
 }
 function applyReadingSupportLocation(){
@@ -208,4 +212,25 @@ function highlightReadingSupportLocation(){
   if(card){card.dataset.selected='true';card.closest('details').open=true;}
   const nav=document.querySelector('#focus-base .textbook-map-chapters'),selected=nav?.querySelector(`[data-section-id="${location.section}"]`)||nav?.querySelector(`[data-chapter-id="${location.chapter}"]`);
   if(selected)nav.scrollTop+=selected.getBoundingClientRect().top-nav.getBoundingClientRect().top-60;
+}
+
+function openReadingSupportInInspector(part){
+  const sources=[...eventDetails.querySelectorAll('#reading-support-evidence .readiness-source')];
+  const matches=node=>node.querySelector('blockquote')?.textContent===part.source.quote;
+  let source=sources.find(node=>matches(node)&&node.closest('[data-preparation-id]')?.dataset.preparationId===part.preparationId)||sources.find(matches);
+  if(!source){
+    const selected=el('section',undefined,'reading-clicked-background');selected.id='reading-clicked-background';
+    selected.append(el('h4','선택한 교과서 배경'),compactSourceEvidence(part.source,0,false));
+    document.getElementById('concept-selected-sentence')?.after(selected);source=selected.querySelector('.readiness-source');icons();
+  }
+  const item=source.closest('.readiness-preparation-item')||source;
+  for(let ancestor=item.parentElement;ancestor&&ancestor!==eventDetails;ancestor=ancestor.parentElement)if(ancestor.tagName==='DETAILS')ancestor.open=true;
+  eventDetails.querySelectorAll('[data-reading-source-selected]').forEach(node=>node.removeAttribute('data-reading-source-selected'));
+  source.dataset.readingSourceSelected='true';source.tabIndex=-1;
+  requestAnimationFrame(()=>{
+    if(!source.isConnected||!eventUI.active)return;
+    source.focus({preventScroll:true});
+    if(innerWidth<=650)item.scrollIntoView({block:'start'});
+    else eventDetails.scrollTop+=item.getBoundingClientRect().top-eventDetails.getBoundingClientRect().top-16;
+  });
 }

@@ -42,3 +42,5 @@
 .comparison-selected-sentence{font-size:13px;line-height:1.65;color:#52645b}.shared-reading-comparison>.focus-pane:last-child{position:sticky;top:12px;align-self:start}@media(max-width:800px){.shared-reading-comparison>.focus-pane:last-child{position:static}}
 
 .comparison-reading-source[data-selected=true]{background:#edf5fc;border-left:3px solid #4287b9;padding-left:10px}
+
+.readiness-source[data-reading-source-selected=true]{background:#edf5fc;border-left:3px solid #4287b9;padding:10px;outline:0}.readiness-source[data-reading-source-selected=true] blockquote{margin-top:0}
