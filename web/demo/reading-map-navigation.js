@@ -196,7 +196,8 @@ function applyReadingSupportLocation(){
   const {chapter,section}=comparisonSourceLocation(pending.source,map);
   pendingReadingSupportLocation=null;if(!chapter)return;
   // Preserve this source location when the selected sentence's GET refresh finishes.
-  sharedReadingComparison.sourceLocation={...pending,chapter:chapter.id,section:section?.id||null};
+  const unit=map.units.find(u=>u.proposition_id===pending.source.id||(u.quote===pending.source.quote&&u.pdf_page===pending.source.pdf_page));
+  sharedReadingComparison.sourceLocation={...pending,chapter:chapter.id,section:section?.id||null,unitId:unit?.proposition_id||null};
   textbookMapUI.chapter=chapter.id;textbookMapUI.section=section?.id||null;redrawTextbookMap();
   highlightReadingSupportLocation();
 }

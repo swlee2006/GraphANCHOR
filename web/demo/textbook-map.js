@@ -64,7 +64,8 @@ function drawTextbookMap(canvas){
   const map=sourceUI.result.textbook_map;
   if(!map?.chapters.length){canvas.append(el('p',map?.basis==='outline_unavailable'?'PDF 목차가 없습니다. 분석된 지식의 단원 소속을 확인할 수 없습니다.':'교과서 지도가 없습니다.','comparison-caution'));return;}
   const active=(sourceUI.result.background_connections?.links||[]).find(l=>l.id===sourceUI.result.selected_connection_id);
-  const unitId=sourceUI.result.selected_textbook_unit_id||(active?.background.source==='base'?active.background_id:null);
+  const clicked=typeof sharedReadingComparison!=='undefined'?sharedReadingComparison.sourceLocation:null;
+  const unitId=clicked?.run===state.run&&clicked.claim===eventUI.focusClaim?clicked.unitId:sourceUI.result.selected_textbook_unit_id||(active?.background.source==='base'?active.background_id:null);
   const selected=map.units.find(u=>u.proposition_id===unitId),target=active?.paper_id||sourceUI.reading?.params.target;
   const relevant=map.contributions.filter(l=>!target||l.paper_id===target||l.paper_event_id===target||
     (sourceUI.result.sources.paper.catalog.find(c=>c.proposition_id===l.paper_id)?.member_event_ids||[]).includes(target));
@@ -78,6 +79,7 @@ function drawTextbookMap(canvas){
       [...map.chapters].sort((a,b)=>b.analyzed_units-a.analyzed_units)[0]?.id;
     if(selected&&selected.section_id!==selected.chapter_id)textbookMapUI.section=selected.section_id;
   }
+  if(clicked?.run===state.run&&clicked.claim===eventUI.focusClaim){textbookMapUI.chapter=clicked.chapter;textbookMapUI.section=clicked.section;}
   const nav=el('nav',undefined,'textbook-map-chapters');nav.setAttribute('aria-label','교과서 목차 지식 지도');nav.tabIndex=0;
   // Keep native trackpad scrolling out of legacy graph wheel handlers.
   nav.addEventListener('wheel',event=>event.stopPropagation(),{passive:true});
