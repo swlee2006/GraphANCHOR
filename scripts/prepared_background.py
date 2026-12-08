@@ -191,7 +191,7 @@ def initial_targets(run):
     parents={}
     for event in result['events']:parents.setdefault(event['proposition_id'],event.get('parent_quote','')[:3500])
     for unit in units.values():unit['_preparation_context']=parents.get(unit['id'],'')
-    graph=project_concepts(result,limit=default_limit(result),ranking=ranking)
+    graph=project_concepts(result,limit=ranking.get("recommended_limit") or default_limit(result),ranking=ranking)
     targets=[]
     for c in graph['claims']:
         u=units[c['proposition_id']]
@@ -512,6 +512,7 @@ def reviewed_interpretations(run,report):
             applied.append(entry['id'])
     # Correct generated display terminology only. Publisher quotations stay untouched.
     fixes={'Source 2은':'출처 2는','Source 1은':'출처 1은','TARGET':'논문','SOURCE':'교과서','소스':'교과서','타깃':'논문','타겟':'논문','응고화':'공고화','중심的执行':'중앙 집행기','중심실행기능':'중앙 집행기','병原体':'병원체','반습':'반복','과정으로 정의되는过程':'과정으로 정의되는 과정'}
+    fixes.update({'세제한말효소': '제한효소', '논문는': '논문은', '논문의前一天이 아닌 하루 전': '논문의 하루 전', '시 stein': '시스테인', '촉성 잔기': '촉매 잔기'})
     for entry in value['requirements']:
         for field in ['question','explanation','bridge','limitation','answered_question']:
             if not isinstance(entry.get(field),str):continue

@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 from playwright.sync_api import sync_playwright
 
-SCENARIOS=[(1,'delayed tests','지연 검사 결과를 읽고 인출·기억 유지의 배경과 실제 실험 조건을 확인한다.'),(2,'HNH nuclease','가닥별 절단 결과를 읽고 일반적인 서열 인식 원리와 실제 돌연변이·절단 실험을 확인한다.'),(3,'We conclude','카페인의 기억 공고화 결론을 읽고 기억 과정과 학습 후 투여·측정 조건을 구분한다.')]
+SCENARIOS=[(1,'The situation was different','지연 검사 결과를 읽고 인출·기억 유지의 배경과 실제 실험 조건을 확인한다.'),(2,'HNH nuclease','가닥별 절단 결과를 읽고 일반적인 서열 인식 원리와 실제 돌연변이·절단 실험을 확인한다.'),(3,'We conclude','카페인의 기억 공고화 결론을 읽고 기억 과정과 학습 후 투여·측정 조건을 구분한다.')]
 
 
 def main():
@@ -27,7 +27,11 @@ def main():
             assert geometry['minimum_contour_points']==64,geometry
             assert geometry['unrelated_overlaps']==0 and geometry['label_corners_outside']==0 and geometry['all_regions_in_view'],geometry
             assert '명제' not in page.locator('body').inner_text()
-            record=dict(case=n,scenario=scenario,load_seconds=round(time.perf_counter()-started,3),geometry=geometry)
+            roles=page.evaluate('eventUI.result.claims.map(c=>c.selection_basis?.content_role?.primary)')
+            assert all(roles) and 'method' in roles and 'result' in roles,roles
+            assert page.locator('.reading-role-heading').count()>=3
+            assert page.evaluate('eventUI.result.selection_summary.method')=='paper_content_role_reviewed_selection'
+            record=dict(case=n,scenario=scenario,content_roles=roles,load_seconds=round(time.perf_counter()-started,3),geometry=geometry)
             import io
             from PIL import Image
             positions=page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
@@ -41,10 +45,15 @@ def main():
             selected=page.evaluate('eventUI.focusClaim');panel=page.locator('#reading-support-evidence')
             page.wait_for_timeout(100)
             assert page.evaluate('(()=>{const r=eventUI.claimAreaRegions.find(r=>r.claim===eventUI.focusClaim);return r.points.every(p=>p.x>=-1&&p.y>=-1&&p.x<=eventUI.cy.width()+1&&p.y<=eventUI.cy.height()+1);})()'),'Selected enclosure should fit without clipping'
-            linked=panel.locator('.reading-figure-button');assert linked.count()>0
-            linked.first.click();page.wait_for_selector('#source-pdf-dialog[open] .source-pdf-sheet:not([hidden])')
-            assert page.locator('#source-pdf-dialog .source-pdf-highlight').count()>0
-            page.get_by_role('button',name='원문 닫기',exact=True).click();record['selection_figure_source_highlight']=True
+            linked=panel.locator('.reading-figure-button')
+            expected_figures=page.evaluate("(()=>{const c=eventUI.result.claims.find(c=>c.event_id===eventUI.focusClaim);return readingSupport.value.knowledge.find(u=>u.id===c.proposition_id).figures.map(f=>f.id)})()")
+            actual_figures=[b.get_attribute('data-figure-id') for b in linked.all()]
+            assert actual_figures==expected_figures,(actual_figures,expected_figures)
+            record['selection_figure_source_highlight']=False
+            if linked.count():
+                linked.first.click();page.wait_for_selector('#source-pdf-dialog[open] .source-pdf-sheet:not([hidden])')
+                assert page.locator('#source-pdf-dialog .source-pdf-highlight').count()>0
+                page.get_by_role('button',name='원문 닫기',exact=True).click();record['selection_figure_source_highlight']=True
             record['visible_questions']=sum(x.is_visible() for x in panel.locator('.readiness-preparation-item').all())
             assert 1<=record['visible_questions']<=3
             assert panel.locator('.readiness-additional[open]').count()==0

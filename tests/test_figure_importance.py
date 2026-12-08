@@ -1,4 +1,4 @@
-"""Figures change selection relevance without treating a callout as novelty proof."""
+"""Figures remain source evidence and do not determine core selection."""
 from pathlib import Path
 import sys,tempfile,unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
@@ -32,15 +32,12 @@ class FigureImportanceTests(unittest.TestCase):
         context=dict(status='available',evidence=[dict(id='figure_1:caption',figure_ids=['figure_1'],kind='caption_claim',text=rows[1]['quote'],strength=1.0,pdf_page=2),dict(id='method',figure_ids=['figure_1'],kind='body_reference',text=rows[-1]['quote'],strength=.2,pdf_page=2)],types_by_proposition={'method':['procedure']})
         return rows,abstract,context
 
-    def test_figure_result_rises_but_mention_and_setup_do_not(self):
-        rows,abstract,context=self.fixture();before=rank_highlights(rows,abstract=abstract);after=rank_highlights(rows,abstract=abstract,figure_context=context)
-        self.assertNotIn('result',[r['proposition_id'] for r in before['sources']['paper'][:2]])
-        self.assertIn('result',[r['proposition_id'] for r in after['sources']['paper'][:2]])
-        scores={r['proposition_id']:r for r in after['sources']['paper']}
-        self.assertEqual(scores['mention']['figure_relevance']['score'],0)
-        self.assertLess(scores['method']['figure_relevance']['score'],scores['result']['figure_relevance']['score'])
-        self.assertEqual(after['weights']['figure_relevance'],.35)
-        self.assertEqual(scores['result']['figure_relevance']['evidence'][0]['id'],'figure_1:caption')
+    def test_figure_mentions_and_caption_scores_do_not_change_core_selection(self):
+        rows,abstract,context=self.fixture()
+        before=rank_highlights(rows,abstract=abstract)
+        after=rank_highlights(rows,abstract=abstract,figure_context=context)
+        self.assertEqual(after['sources'],before['sources'])
+        self.assertNotIn('figure_relevance',after['weights'])
 
     def test_no_figures_preserves_existing_ranking_and_base_is_independent(self):
         rows,abstract,context=self.fixture();rows += [row('b1','A baseline definition.',['common'],'base'),row('b2','Another baseline definition.',['common'],'base')]
@@ -55,7 +52,7 @@ class FigureImportanceTests(unittest.TestCase):
         second=rank_highlights(list(reversed(rows)),abstract=abstract,figure_context=context)
         self.assertEqual([r['proposition_id'] for r in first['sources']['paper']],[r['proposition_id'] for r in second['sources']['paper']])
 
-    def test_map_and_pdf_use_the_same_figure_weighted_prefix(self):
+    def test_map_and_pdf_use_the_same_source_prefix(self):
         es=[event('p'+str(i),'paper') for i in range(4)]
         for i,e in enumerate(es):e['quote']='Unique source claim '+str(i)
         result=data(es,paper_ids=[e['event_id'] for e in es]);props=[row(e['proposition_id'],e['quote'],['shared']) for e in es]

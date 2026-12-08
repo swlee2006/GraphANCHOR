@@ -29,7 +29,7 @@ def project_reading(result, ranking, report=None, *, target=None, limit=0,
         if not knowledge_types<=KNOWLEDGE_TYPES.keys():raise ValueError("Unknown background knowledge type")
     if expansions is not None and (not isinstance(expansions,dict) or len(expansions)>200 or any(not isinstance(v,list) or any(not isinstance(t,str) for t in v) or not set(v)<=KNOWLEDGE_TYPES.keys() for v in expansions.values())):
         raise ValueError("Invalid per-claim expansion settings")
-    view = project_concepts(result, target, limit or default_limit(result), ranking)
+    view = project_concepts(result, target, limit or (ranking or {}).get("recommended_limit") or default_limit(result), ranking)
     # Only reviewed explanations are drawn as explanatory paths. Old lexical
     # matches stay available in the saved inventory, not as verified background.
     empty = dict(goals=[])

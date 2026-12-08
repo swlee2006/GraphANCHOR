@@ -315,6 +315,7 @@ renderConceptInspector=function(){
     const members=value.events.filter(e=>claim.member_event_ids.includes(e.event_id));
     const unit=readingUnitForEvents(members),selected=el("section",undefined,"workspace-core");selected.id="concept-selected-sentence";
     const header=el("header");header.append(el("h4",`논문 핵심 문장 ${claim.number}`));
+    const role=claim.selection_basis?.content_role;if(role)header.append(el("span",role.label,"reading-content-role"));
     const tools=el("div",undefined,"workspace-actions");tools.append(readingPdfButton(unit));header.append(tools);
     selected.append(header,readingQuote(unit));eventDetails.append(selected,renderReadingBackground(claim));
     const compareButton=el("button",undefined,"secondary workspace-compare"),compareIcon=el("i");compareIcon.dataset.lucide="columns-2";
@@ -322,7 +323,10 @@ renderConceptInspector=function(){
   }
   const list=el(claim?"details":"section",undefined,"workspace-core-list");
   list.append(el(claim?"summary":"h4",claim?"다른 핵심 문장":"핵심 문장 선택"));
+  let lastRole=null;
   for(const item of value.claims){
+    const role=item.selection_basis?.content_role;
+    if(role && role.primary!==lastRole){list.append(el('h5',role.label,'reading-role-heading'));lastRole=role.primary;}
     const button=el("button",undefined,"workspace-core-item");button.dataset.claimId=item.event_id;
     button.setAttribute("aria-pressed",String(item.event_id===claim?.event_id));
     button.append(el("span",String(item.number),"workspace-core-number"),el("span",item.quote));
@@ -510,7 +514,7 @@ function installClaimHighlights(cy,value){
         context.strokeStyle=hovered?'#b75f70':'rgba(183,95,112,.5)';context.lineWidth=hovered?2.2:1.1;context.fill();context.stroke();
         const box=group.renderedBoundingBox({includeLabels:true});
         context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#965260';
-        context.fillText(String(claim.number).padStart(2,'0'),box.x1-5,box.y1-6);
+        context.fillText(String(claim.number).padStart(2,'0')+(claim.selection_basis?.content_role?' · '+claim.selection_basis.content_role.label:''),box.x1-5,box.y1-6);
         eventUI.claimAreaRegions.push({claim:claim.event_id,points,nodeIds:group.map(n=>n.id()),area:box.w*box.h});
       }
       if(all.length){

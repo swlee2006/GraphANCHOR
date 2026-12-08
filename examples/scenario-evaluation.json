@@ -1023,6 +1023,490 @@
           "claim_6163b36350bd8b48f4e3"
         ]
       }
+    ],
+    "superseded_by": "role_balanced_reading_20261208"
+  },
+  "role_balanced_reading_20261208": {
+    "method": "Developer-simulated undergraduate reading tasks and source review; not participant research, retrieval recall measurement, or validated novelty/readiness scoring.",
+    "rounds": [
+      {
+        "change": "Classify available original sentences by their rhetorical role.",
+        "finding": "Role quotas initially admitted repeated contributions and an incomplete conclusion."
+      },
+      {
+        "change": "Review a compact selection using the complete analyzed candidate inventory.",
+        "finding": "Some research aims were still classified as contributions; similar measurement descriptions repeated."
+      },
+      {
+        "change": "Recheck selected roles, exclude aims-as-findings and redundant fragments, expose roles in map and list.",
+        "finding": "All cases include methods and concrete results; absent independent contribution/conclusion roles are not manufactured."
+      },
+      {
+        "change": "Review new source-to-target explanations and test actual reading tasks.",
+        "finding": "Five misleading links were withheld with source-bound editorial reviews. Response bias remains unconfirmed rather than being explained by memory distortion bias."
+      }
+    ],
+    "cases": [
+      {
+        "case": 1,
+        "selected_sentences": 7,
+        "roles": {
+          "background": 1,
+          "method": 2,
+          "result": 3,
+          "conclusion": 1
+        },
+        "by_role": [
+          {
+            "role": "background",
+            "sentences": 1,
+            "supported_questions": 2,
+            "supported_types": {
+              "definition": 1,
+              "model_principle": 1
+            }
+          },
+          {
+            "role": "method",
+            "sentences": 2,
+            "supported_questions": 7,
+            "supported_types": {
+              "procedure": 2,
+              "mechanism": 2,
+              "definition": 1,
+              "property": 2
+            }
+          },
+          {
+            "role": "result",
+            "sentences": 3,
+            "supported_questions": 8,
+            "supported_types": {
+              "comparison": 3,
+              "definition": 2,
+              "mechanism": 3
+            }
+          },
+          {
+            "role": "conclusion",
+            "sentences": 1,
+            "supported_questions": 3,
+            "supported_types": {
+              "model_principle": 1,
+              "definition": 1,
+              "property": 1
+            }
+          }
+        ],
+        "selected_ids": [
+          "claim_08123317a0ad8e5e841d",
+          "claim_d0279cad58572865a514",
+          "claim_473451e804b2233e1b58",
+          "claim_6e65390cf2fdb02d6ace",
+          "claim_da631881103b07214a2e",
+          "claim_efcc69c852a0fc8a41da",
+          "claim_8aa6d25c9fed5a20ed23"
+        ]
+      },
+      {
+        "case": 2,
+        "selected_sentences": 8,
+        "roles": {
+          "background": 2,
+          "method": 1,
+          "contribution": 3,
+          "result": 2
+        },
+        "by_role": [
+          {
+            "role": "background",
+            "sentences": 2,
+            "supported_questions": 5,
+            "supported_types": {
+              "mechanism": 1,
+              "property": 2,
+              "comparison": 1,
+              "model_principle": 1
+            }
+          },
+          {
+            "role": "method",
+            "sentences": 1,
+            "supported_questions": 4,
+            "supported_types": {
+              "mechanism": 1,
+              "comparison": 1,
+              "procedure": 1,
+              "property": 1
+            }
+          },
+          {
+            "role": "contribution",
+            "sentences": 3,
+            "supported_questions": 3,
+            "supported_types": {
+              "comparison": 1,
+              "property": 2
+            }
+          },
+          {
+            "role": "result",
+            "sentences": 2,
+            "supported_questions": 4,
+            "supported_types": {
+              "mechanism": 3,
+              "property": 1
+            }
+          }
+        ],
+        "selected_ids": [
+          "claim_c5acc3c0c19abf40860e",
+          "claim_2b5be8a2a791a13aaa4b",
+          "claim_429973e2a77e629042fd",
+          "claim_e7e80133ac951de75e1a",
+          "claim_70f354a0fe699c48c0e5",
+          "claim_f15e91484883554e9f77",
+          "claim_c78cb3207f48e9d7eb1d",
+          "claim_a6d8a04b923f37eb277b"
+        ]
+      },
+      {
+        "case": 3,
+        "selected_sentences": 8,
+        "roles": {
+          "background": 2,
+          "method": 2,
+          "contribution": 1,
+          "result": 2,
+          "conclusion": 1
+        },
+        "by_role": [
+          {
+            "role": "background",
+            "sentences": 2,
+            "supported_questions": 6,
+            "supported_types": {
+              "definition": 2,
+              "comparison": 1,
+              "mechanism": 3
+            }
+          },
+          {
+            "role": "method",
+            "sentences": 2,
+            "supported_questions": 6,
+            "supported_types": {
+              "mechanism": 2,
+              "comparison": 2,
+              "procedure": 1,
+              "definition": 1
+            }
+          },
+          {
+            "role": "contribution",
+            "sentences": 1,
+            "supported_questions": 2,
+            "supported_types": {
+              "mechanism": 2
+            }
+          },
+          {
+            "role": "result",
+            "sentences": 2,
+            "supported_questions": 3,
+            "supported_types": {
+              "procedure": 2,
+              "mechanism": 1
+            }
+          },
+          {
+            "role": "conclusion",
+            "sentences": 1,
+            "supported_questions": 5,
+            "supported_types": {
+              "mechanism": 2,
+              "definition": 2,
+              "comparison": 1
+            }
+          }
+        ],
+        "selected_ids": [
+          "claim_a0147ea2db5f7b8e25cf",
+          "claim_3f92cd1bf41154180b36",
+          "claim_5675e1ee410b58a3f66c",
+          "claim_bb985e6001a11eff07cd",
+          "claim_6163b36350bd8b48f4e3",
+          "claim_ad3ed41051be59750fbf",
+          "claim_68d67230d223dcbddbc1",
+          "claim_7dd4e639e01da09668f4"
+        ]
+      }
+    ],
+    "student_tasks": {
+      "method": "Developer simulated student reading tasks; not a participant study or independent accuracy benchmark.",
+      "cases": [
+        {
+          "case": 1,
+          "scenario": "지연 검사 결과를 읽고 인출·기억 유지의 배경과 실제 실험 조건을 확인한다.",
+          "content_roles": [
+            "background",
+            "method",
+            "method",
+            "result",
+            "result",
+            "result",
+            "conclusion"
+          ],
+          "load_seconds": 2.298,
+          "geometry": {
+            "claims": 7,
+            "minimum_contour_points": 64,
+            "unrelated_overlaps": 0,
+            "label_corners_outside": 0,
+            "all_regions_in_view": true
+          },
+          "blue_explanation_pixels_added": 11007,
+          "selection_figure_source_highlight": false,
+          "visible_questions": 3,
+          "foundation_questions": [
+            "Q. 시간이 지나면서 장기기억 정보가 사라지는 현상을 설명하는 관점에는 어떤 것들이 있는가?",
+            "Q. 단기 기억과 장기 기억은 저장 용량과 지속 시간에서 어떻게 다른가?",
+            "Q. 한 번에 몰아서 학습하는 것보다 시간을 나눠 학습하는 방식이 장기 유지에 유리한 이유는?",
+            "Q. long-term memory의 retrieval 과정에서 즉각적 인출과 지연된 인출의 성능 차이는 어떤 원인으로 발생하는가?"
+          ],
+          "textbook_highlight": true,
+          "paper_roles": [
+            "해석의 근거"
+          ],
+          "paper_support_count": 1,
+          "paper_highlights": [
+            {
+              "match": "matched",
+              "rectangles": 5
+            }
+          ],
+          "new_evidence_in_comparison": true,
+          "comparison_return": true,
+          "original_return": true,
+          "mobile_keyboard": true,
+          "page_errors": [],
+          "model_requests": [],
+          "new_windows": []
+        },
+        {
+          "case": 2,
+          "scenario": "가닥별 절단 결과를 읽고 일반적인 서열 인식 원리와 실제 돌연변이·절단 실험을 확인한다.",
+          "content_roles": [
+            "background",
+            "background",
+            "method",
+            "contribution",
+            "contribution",
+            "contribution",
+            "result",
+            "result"
+          ],
+          "load_seconds": 3.523,
+          "geometry": {
+            "claims": 8,
+            "minimum_contour_points": 64,
+            "unrelated_overlaps": 0,
+            "label_corners_outside": 0,
+            "all_regions_in_view": true
+          },
+          "blue_explanation_pixels_added": 6755,
+          "selection_figure_source_highlight": true,
+          "visible_questions": 3,
+          "foundation_questions": [
+            "Q. DNA 이중가닥에서 상보적 염기 서열이 어떻게 두 가닥을 특이적으로 인식·결합시키는가?",
+            "Q. DNA의 두 가닥이 이중나선 구조를 이루는 기본 원리는 무엇인가?",
+            "Q. 제한효소 절단효소는 특정 DNA 서열을 어떻게 인식하고 예측 가능하게 자르는가?"
+          ],
+          "textbook_highlight": true,
+          "paper_roles": [
+            "실험 설계·조건",
+            "실험 설계·조건",
+            "측정 방법"
+          ],
+          "paper_support_count": 3,
+          "paper_highlights": [
+            {
+              "match": "matched",
+              "rectangles": 4
+            },
+            {
+              "match": "matched",
+              "rectangles": 13
+            },
+            {
+              "match": "matched",
+              "rectangles": 17
+            }
+          ],
+          "new_evidence_in_comparison": true,
+          "comparison_return": true,
+          "original_return": true,
+          "mobile_keyboard": true,
+          "page_errors": [],
+          "model_requests": [],
+          "new_windows": []
+        },
+        {
+          "case": 3,
+          "scenario": "카페인의 기억 공고화 결론을 읽고 기억 과정과 학습 후 투여·측정 조건을 구분한다.",
+          "content_roles": [
+            "background",
+            "background",
+            "method",
+            "method",
+            "contribution",
+            "result",
+            "result",
+            "conclusion"
+          ],
+          "load_seconds": 0.91,
+          "geometry": {
+            "claims": 8,
+            "minimum_contour_points": 64,
+            "unrelated_overlaps": 0,
+            "label_corners_outside": 0,
+            "all_regions_in_view": true
+          },
+          "blue_explanation_pixels_added": 20916,
+          "selection_figure_source_highlight": true,
+          "visible_questions": 3,
+          "foundation_questions": [
+            "Q. 카페인 각성 작용은 아데노신 수용체 길항을 통해 어떤 신경 전달 과정을 차단하는가?",
+            "Q. 시냅스 수준에서 기억 공고화는 어떤 신경 활동과 전달물질 변화로 일어나는가?",
+            "Q. 기억의 공고화(consolidation)와 인출(retrieval)은 정보 처리 단계 중 어떤 점에서 구분되는가?",
+            "Q. 정보를 장기기억에 저장하는 과정(공고화)은 단기기억에서 장기기억으로 넘어가는 어떤 전이를 가리키는가?",
+            "Q. 장기기억(LTM)은 단기기억과 달리 어떤 저장 특성을 가지며, 어떤 기간의 기억을 포괄하는가?",
+            "Q. 해마가 새로운 학습을 장기기억으로 옮기는 공고화 과정에 관여하는 근거는 무엇인가?"
+          ],
+          "textbook_highlight": true,
+          "paper_roles": [
+            "관찰·결과",
+            "관찰·결과",
+            "관찰·결과",
+            "관찰·결과"
+          ],
+          "paper_support_count": 4,
+          "paper_highlights": [
+            {
+              "match": "matched",
+              "rectangles": 8
+            },
+            {
+              "match": "matched",
+              "rectangles": 7
+            },
+            {
+              "match": "matched",
+              "rectangles": 9
+            },
+            {
+              "match": "matched",
+              "rectangles": 118
+            }
+          ],
+          "new_evidence_in_comparison": true,
+          "comparison_return": true,
+          "original_return": true,
+          "mobile_keyboard": true,
+          "page_errors": [],
+          "model_requests": [],
+          "new_windows": []
+        }
+      ]
+    },
+    "performance": [
+      {
+        "case": 1,
+        "additional_preparation_seconds": 412.25,
+        "new_requests": 37,
+        "note": "Incremental textbook/support preparation only; excludes original whole-paper D and earlier classification iterations."
+      },
+      {
+        "case": 2,
+        "additional_preparation_seconds": 412.295,
+        "new_requests": 54,
+        "note": "Incremental textbook/support preparation only; excludes original whole-paper D and earlier classification iterations."
+      },
+      {
+        "case": 3,
+        "additional_preparation_seconds": 451.812,
+        "new_requests": 62,
+        "note": "Incremental textbook/support preparation only; excludes original whole-paper D and earlier classification iterations."
+      }
+    ],
+    "cache_recheck": {
+      "cases": 3,
+      "additional_model_requests": 0
+    },
+    "source_review": {
+      "withheld_links": 5,
+      "raw_responses_preserved": true,
+      "scope": "Selected demo evidence reviewed by the developer; not proof of general pipeline accuracy."
+    },
+    "limitations": [
+      "Role classification is subjective and constrained by extraction success.",
+      "Contribution means author-stated contribution, not verified scientific novelty.",
+      "Some textbook questions, especially caffeine LDI response-bias principles, remain unconfirmed.",
+      "Overview labels become small with eight areas; selection enlarges the relevant area.",
+      "Graph geometry and blue area are not a numeric readiness score."
+    ],
+    "role_detail_tasks": [
+      {
+        "case": 1,
+        "target": "claim_d0279cad58572865a514",
+        "role": "연구 방법",
+        "textbook_highlight": true,
+        "question": "Q. 교과서에서 실험은 두 변수의 인과 관계를 밝히기 위해 어떤 설계 조건을 갖추어야 한다고 하는가?",
+        "related_figures": 0
+      },
+      {
+        "case": 1,
+        "target": "claim_6e65390cf2fdb02d6ace",
+        "role": "실험·관찰 결과",
+        "textbook_highlight": true,
+        "question": "Q. 시간이 지나면서 장기기억 정보가 사라지는 현상을 설명하는 관점에는 어떤 것들이 있는가?",
+        "related_figures": 0
+      },
+      {
+        "case": 2,
+        "target": "claim_429973e2a77e629042fd",
+        "role": "연구 방법",
+        "textbook_highlight": true,
+        "question": "Q. 아미노산 곁사슬 사이의 상호작용이 단백질의 3차 구조와 활성 부 형성에 어떻게 관여하는가?",
+        "related_figures": 1,
+        "figure_source_highlight": true
+      },
+      {
+        "case": 2,
+        "target": "claim_c78cb3207f48e9d7eb1d",
+        "role": "실험·관찰 결과",
+        "textbook_highlight": true,
+        "question": "Q. 원형 DNA의 슈퍼코일링은 어떤 요인으로 유지되며, 한 가닥만 끊기면 이 위상 상태는 어떻게 달라지는가?",
+        "related_figures": 2,
+        "figure_source_highlight": true
+      },
+      {
+        "case": 3,
+        "target": "claim_5675e1ee410b58a3f66c",
+        "role": "연구 방법",
+        "textbook_highlight": true,
+        "question": "Q. 카페인 섭취량을 늘리면 내성과 의존이 어떻게 진행되며, 섭취를 줄이면 상태는 어떻게 변하는가?",
+        "related_figures": 0
+      },
+      {
+        "case": 3,
+        "target": "claim_ad3ed41051be59750fbf",
+        "role": "실험·관찰 결과",
+        "textbook_highlight": false,
+        "background_status": "unconfirmed_not_textbook_absence",
+        "related_figures": 2,
+        "figure_source_highlight": true
+      }
     ]
   }
 }

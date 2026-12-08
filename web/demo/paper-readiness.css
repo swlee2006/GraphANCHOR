@@ -32,3 +32,5 @@
 .reading-support-scope>label{display:inline-flex;vertical-align:middle;margin:10px 24px 10px 0;gap:10px;align-items:center}.reading-support-scope>label input[type=range]{width:150px}
 .comparison-foundation-sources{margin:16px 0;border-top:1px solid #d6dfe1;padding-top:12px}.comparison-foundation-sources summary{padding:9px 0;cursor:pointer}.comparison-foundation-sources>details{padding:0 12px}.comparison-foundation-sources .readiness-source{padding:12px;background:#f0f7fc;border-radius:9px;margin-bottom:10px}
 .reading-figure-button{display:inline-flex;align-items:center;gap:7px;min-height:36px}.reading-figure-button svg{width:17px;height:17px}.reading-linked-figures{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 14px}.reading-linked-figures>small{width:100%;color:#59686e}
+
+.reading-content-role{display:inline-block;padding:3px 8px;border:1px solid #cddad5;border-radius:12px;background:#eef4f1;color:#34574b;font-size:12px;white-space:nowrap}.reading-role-heading{font-size:13px;color:#34574b;margin:18px 0 4px;padding-bottom:6px;border-bottom:1px solid #dce4df}.reading-role-heading:first-of-type{margin-top:12px}

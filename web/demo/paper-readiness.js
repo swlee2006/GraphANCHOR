@@ -249,8 +249,7 @@ function renderReadinessUnit(unit){
   compareButton.onclick=()=>{rememberReadingPlace(unit);readingCompare.click();};
   const original=el('button','원문 문장에서 보기','secondary');original.type='button';original.id='reading-evidence-propositions';original.onclick=()=>openReadingOriginal(unit);
   nav.append(compareButton,original);card.append(nav);
-  const selectedClaim=eventUI.result?.claims.find(c=>c.proposition_id===unit.id),rankingFigures=selectedClaim?.selection_basis?.figure_relevance?.evidence?.[0]?.figure_ids||[];
-  const linkedFigures=[...new Map([...(unit.figures||[]),...(readingSupport.value?.figures||[]).filter(f=>rankingFigures.includes(f.id))].map(f=>[f.id,f])).values()];
+  const linkedFigures=unit.figures||[];
   if(linkedFigures.length){const figures=el('div',undefined,'reading-linked-figures');figures.append(el('small','함께 볼 그림·표'));
     for(const figure of linkedFigures)figures.append(readingFigureButton(figure));card.append(figures);}
   for(const [button,name] of [[compareButton,'columns-2'],[original,'file-text']]){const icon=el('i');icon.dataset.lucide=name;button.prepend(icon);}

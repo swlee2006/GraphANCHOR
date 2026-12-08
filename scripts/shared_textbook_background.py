@@ -336,7 +336,7 @@ def prepare_initial_map(run):
     from concept_event_projection import project_concepts
     from reading_scope import default_limit
     result,_,ranking=load(run)
-    graph=project_concepts(result,limit=default_limit(result),ranking=ranking)
+    graph=project_concepts(result,limit=ranking.get("recommended_limit") or default_limit(result),ranking=ranking)
     ids=[c['proposition_id'] for c in graph['claims']]
     folder=Path(run)/'analysis/document_background'
     before=read_report(Path(run)/'analysis',result)
@@ -387,7 +387,7 @@ def execute(run,review_all=True):
     timings.append(dict(stage='fresh_textbook_catalog',seconds=round(time.perf_counter()-tick,3)))
     tick=time.perf_counter();checkpoint('shared_textbook_D')
     from concept_event_projection import project_concepts
-    initial_ids={c['proposition_id'] for c in project_concepts(result,limit=default_limit(result),ranking=ranking)['claims']}
+    initial_ids={c['proposition_id'] for c in project_concepts(result,limit=ranking.get("recommended_limit") or default_limit(result),ranking=ranking)['claims']}
     from run_textbook_requirement_retrieval import query_plan
     from textbook_requirement_retrieval import build_index
     from paper_abstract import extract_abstract

@@ -37,6 +37,12 @@ def analyze(run, stage, resume=False):
             analysis / "event_progress.json", counts["paper"], 0, "none", context_mode="off", full_document=True,seed_cache=seed,timeout=600))
         write_json(event_pointer, dict(directory=relative))
     write_json(analysis / "event_status.json", dict(status="complete", provider="qwen", preview_ready=True))
+    try:
+        from paper_content_roles import execute as prepare_roles
+        stage("paper_content_roles",lambda:prepare_roles(run))
+        (analysis/"paper_content_roles/unavailable.json").unlink(missing_ok=True)
+    except Exception as exc:
+        atomic_json(analysis/"paper_content_roles/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="fallback_abstract_ranking_no_invented_roles"))
     prepare_textbook(run,stage,resume)
     try:
         from paper_support import execute as prepare_paper_support

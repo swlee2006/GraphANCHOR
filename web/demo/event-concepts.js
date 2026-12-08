@@ -378,7 +378,7 @@ function renderConceptInspector(){
   });eventDetails.append(list);
   if(selected){
     const basis=selected.selection_basis,why=el("details");why.id="claim-selection-reason";
-    if(value.selection_summary?.shared_with_pdf)why.append(el("summary","이 문장을 먼저 보여주는 이유"),el("p",basis.shared_importance_rank?`원문 PDF와 공유하는 중요도 후보 순위 ${basis.shared_importance_rank}위입니다. ${value.selection_summary.method==="abstract_figure_guided_importance_mmr"?"초록과 그림 캡션·본문 결과 설명의 관련성을 함께 반영합니다. 그림 번호 언급만으로 우선하지 않습니다.":value.selection_summary.method==="abstract_guided_importance_mmr"?"초록 관련성을 우선하고 문장 간 연결과 중복을 함께 고려합니다.":"확인 가능한 문장 간 연결을 기준으로 선정합니다."}`:"개별 탐색으로 선택한 문장입니다. 자동 강조 순위에 포함되지 않을 수 있습니다."),el("small","핵심 기여나 학습 필요성을 직접 측정한 검증된 중요도는 아닙니다."));
+    if(value.selection_summary?.shared_with_pdf)why.append(el("summary","이 문장을 먼저 보여주는 이유"),el("p",basis.shared_importance_rank?`원문 PDF와 공유하는 중요도 후보 순위 ${basis.shared_importance_rank}위입니다. ${value.selection_summary.method==="paper_content_role_reviewed_selection"?"분야 배경·연구 방법·새로운 기여·실험 결과·결론에서 중요한 내용을 골라 구성합니다. 새로운 기여는 논문 저자가 제시하는 내용입니다.":value.selection_summary.method==="abstract_guided_importance_mmr"?"초록 관련성을 우선하고 문장 간 연결과 중복을 함께 고려합니다.":"확인 가능한 문장 간 연결을 기준으로 선정합니다."}`:"개별 탐색으로 선택한 문장입니다. 자동 강조 순위에 포함되지 않을 수 있습니다."),el("small","핵심 기여나 학습 필요성을 직접 측정한 검증된 중요도는 아닙니다."));
     else why.append(el("summary","이 문장을 먼저 보여주는 이유"),
       el("p",basis.anchor_paragraph?"논문 도입 문맥의 문장입니다. 참여 역할을 갖춘 사건을 우선합니다.":"참여 역할을 갖추고 원문 위치를 확인할 수 있는 문장 후보입니다."),
       el("p",basis.generic_predicate_penalty?"일반적인 술어로 분류되어 우선순위 감점이 적용됩니다.":"일반적인 술어보다 구체적인 관계를 우선하는 규칙을 적용했습니다."),

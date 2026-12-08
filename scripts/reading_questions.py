@@ -50,7 +50,7 @@ Do not infer necessary prerequisites, absence from the whole source, or learner 
 def make_plan(result, ranking, limit=0):
     from reading_scope import default_limit
     units = units_from_D(result)
-    view = project_concepts(result, None, limit or default_limit(result), ranking)
+    view = project_concepts(result, None, limit or (ranking or {}).get("recommended_limit") or default_limit(result), ranking)
     labels = {c['concept_id']: c['label'] for c in result['concepts']}
     publisher_definitions={e['proposition_id'] for e in result['events'] if e.get('extraction_method')=='publisher_glossary' or e.get('retrieval_evidence')=='publisher_glossary_exact_definition'}
     search = {q['id']: q for q in result.get('textbook_retrieval', {}).get('queries', [])}
