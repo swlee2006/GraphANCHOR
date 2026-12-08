@@ -70,6 +70,7 @@ def project_concepts(result, target=None, limit=6, ranking=None):
                            selection_basis=dict(anchor_paragraph=p["proposition_id"] in anchor_ids,
                                                 shared_importance_rank=ranked.get(p["proposition_id"],{}).get("rank"),
                                                 shared_importance_score=ranked.get(p["proposition_id"],{}).get("score"),
+                                                figure_relevance=ranked.get(p['proposition_id'],{}).get('figure_relevance'),
                                                 event_frame_score=p.get("ranking_score",0),
                                                 initial_sort_score=None if ranking else p.get("ranking_score",0)+3*int(p["proposition_id"] in anchor_ids)-1.5*int(p["predicate"]["lemma"] in GENERIC),
                                                 generic_predicate_penalty=p["predicate"]["lemma"] in GENERIC),

@@ -265,12 +265,17 @@ def enrich(run, base):
     call=safe_call
     run=Path(run); folder=run/'analysis/reading_foundations'; key=base_key(base)
     saved=load_supplement(run,base)
-    if saved:
+    completed={r['target'] for r in saved.get('requirements',[])}
+    if saved and {t['id'] for t in base['targets']}<=completed:
         return dict(requests=0,cached=True,counts=saved['counts'])
-    targets=base['targets']; database=database_for(run); costs=[]; plan_targets=[];planning_rows={}
+    targets=[t for t in base['targets'] if t['id'] not in completed]; database=database_for(run); costs=[]; plan_targets=[];planning_rows={}
     discovery,cost=call(folder,'foundation_search_queries',DISCOVER,dict(targets=[dict(id=str(i+1),sentence=t['quote'],context=t['source_context'][:1200],frames=t['frames']) for i,t in enumerate(targets)]),3072);costs.append(cost)
     queries={str(q['target']):q.get('concepts',[]) for q in discovery.get('queries',[])}
-    if set(queries)!={str(i+1) for i in range(len(targets))} or any(not isinstance(q,list) or not 2<=len(q)<=6 or any(not isinstance(term,str) or not 2<=len(term.split())<=6 for term in q) for q in queries.values()):raise ValueError('Invalid foundational search hypotheses')
+    def valid_queries(queries):return set(queries)=={str(i+1) for i in range(len(targets))} and all(isinstance(q,list) and 2<=len(q)<=6 and all(isinstance(term,str) and 2<=len(term.split())<=6 for term in q) for q in queries.values())
+    if not valid_queries(queries):
+        discovery,cost=call(folder,'foundation_search_queries_repair',DISCOVER+'\nRepair the previous query schema: exactly 2-6 phrases per target and 2-6 English words per phrase. Translate paper-specific constructs into general textbook principles; do not require the book to contain CRISPR/PAM/R-loop-specific mechanisms.',dict(previous=discovery,targets=[dict(id=str(i+1),sentence=t['quote'],context=t['source_context'][:1000]) for i,t in enumerate(targets)]),3072);costs.append(cost)
+        queries={str(q['target']):q.get('concepts',[]) for q in discovery.get('queries',[])}
+        if not valid_queries(queries):raise ValueError('Invalid foundational search hypotheses')
     atomic_json(folder/'search_queries.json',dict(base_key=key,queries=queries))
     for i,target in enumerate(targets):
         search_terms=queries[str(i+1)]
@@ -361,12 +366,15 @@ def enrich(run, base):
             else:
                 # The independent check may narrow, never promote a partial answer.
                 r.update(status='partial' if r['status']=='partial' else d['status'],explanation=d['explanation'],bridge=d['bridge'],limitation=d['limitation'])
+    new_requests=sum(c['requests'] for c in costs)
+    if saved:
+        entries=[*saved['requirements'],*entries];costs=[*saved['costs'],*costs];errors=[*saved.get('validation_errors',[]),*errors]
     report=dict(version=VERSION,prompt_key=PROMPT_KEY,model=os.environ.get('OPENAI_MODEL',MODEL),base_key=key,
                 requirements=entries,counts=counts(entries),costs=costs,validation_errors=errors)
     path=folder/'report.json'
     if path.is_file():atomic_json(folder/'prior_reports'/ (fingerprint(json.loads(path.read_text()))+'.json'),json.loads(path.read_text()))
     atomic_json(path,report)
-    return dict(requests=sum(c['requests'] for c in costs),cached=False,counts=report['counts'],validation_errors=len(errors))
+    return dict(requests=new_requests,cached=False,counts=report['counts'],validation_errors=len(errors))
 
 
 def counts(entries):
@@ -379,7 +387,7 @@ def load_supplement(run,base):
     path=Path(run)/'analysis/reading_foundations/report.json'
     if not path.is_file():return {}
     value=json.loads(path.read_text())
-    if value.get('version')!=VERSION or value.get('prompt_key')!=PROMPT_KEY or value.get('base_key')!=base_key(base):return {}
+    if value.get('version')!=VERSION or value.get('prompt_key')!=PROMPT_KEY or value.get('base_key') not in {base_key(base),*base.get('compatible_preparation_keys',[])}:return {}
     return value
 
 

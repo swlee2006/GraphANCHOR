@@ -10,7 +10,9 @@ def callouts(text):
     out=[]
     for match in CALLOUT.finditer(text):
         kind='table' if match[1].lower().startswith('table') else 'figure'
+        supplement=bool(re.search(r'(?:supplementary|supplemental|supporting)\s*$',text[max(0,match.start()-30):match.start()],re.I))
         for number in re.findall(r'S?\d+',match[2],re.I):
+            if supplement and not number.upper().startswith('S'):number='S'+number
             key=kind+'_'+number.upper()
             if key not in out:out.append(key)
     return out

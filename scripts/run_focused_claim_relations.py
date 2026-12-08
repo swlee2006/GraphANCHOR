@@ -32,7 +32,7 @@ def load(run, event_revision=None, include_supplement=True):
         if event["source"]=="paper" and event["event_id"] not in allowed:
             event["display_eligible"]=False
     props=read_result(bundle,raw)["propositions"]
-    ranking=rank_for_views(props,result,extract_abstract(run/"inputs/paper.pdf"))
+    ranking=rank_for_views(props,result,extract_abstract(run/"inputs/paper.pdf"),paper_path=run/"inputs/paper.pdf")
     return result,props,ranking
 
 

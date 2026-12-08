@@ -168,18 +168,34 @@ def call(folder,stage,system,payload,max_tokens=4096,thinking_mode='disabled'):
     value=parse_json(saved['raw']);return value,dict(requests=1,cached=0,seconds=round(time.perf_counter()-start,3))
 
 
+def target_record(unit,event_id):
+    return dict(id=unit['id'],event_id=event_id,quote=unit['quote'],source_context=unit.get('_preparation_context',''),types=unit['types'],frames=[dict(predicate=f['predicate'],roles=[dict(role=a['role'],text=a['text']) for a in f['roles']],qualifiers=f.get('qualifiers',[])) for f in unit['frames']])
+
+
+def saved_targets_match(saved,current,units):
+    lookup={t['id']:t for t in current}
+    for target in saved:
+        unit=units.get(target['id'])
+        if unit and '_preparation_context' in unit:
+            if target.get('event_id') not in unit['event_ids'] or target_record(unit,target['event_id'])!=target:return False
+        elif lookup.get(target['id'])!=target:return False
+    return True
+
+
 def initial_targets(run):
     from run_focused_claim_relations import load
     from concept_event_projection import project_concepts
     from reading_scope import default_limit
     from background_requirements import units_from_D
     result,_,ranking=load(run);units=units_from_D(result)
+    parents={}
+    for event in result['events']:parents.setdefault(event['proposition_id'],event.get('parent_quote','')[:3500])
+    for unit in units.values():unit['_preparation_context']=parents.get(unit['id'],'')
     graph=project_concepts(result,limit=default_limit(result),ranking=ranking)
     targets=[]
     for c in graph['claims']:
         u=units[c['proposition_id']]
-        parent=next((e.get('parent_quote','') for e in result['events'] if e['event_id'] in u['event_ids']),'')
-        targets.append(dict(id=u['id'],event_id=c['event_id'],quote=u['quote'],source_context=parent[:3500],types=u['types'],frames=[dict(predicate=f['predicate'],roles=[dict(role=a['role'],text=a['text']) for a in f['roles']],qualifiers=f.get('qualifiers',[])) for f in u['frames']]))
+        targets.append(target_record(u,c['event_id']))
     return targets,units
 
 
@@ -349,11 +365,15 @@ def review_payload(p,full=False):
 
 def execute(run):
     run=Path(run)
-    prior=read_prepared(run)
+    prior=read_prepared(run,include_enrichment=False)
     if prior and prior.get('sharing_completed') and prior.get('model')==os.environ.get('OPENAI_MODEL',MODEL):
-        return dict(counts=prior['counts'],requests=0,cached=sum(c['requests'] for c in prior['costs']),validation_errors=len(prior.get('validation_errors',[])))
+        current,_=initial_targets(run) if 'targets' in prior else ([],{})
+        if {t['id'] for t in current}<={t['id'] for t in prior.get('targets',[])}:
+            return dict(counts=prior['counts'],requests=0,cached=sum(c['requests'] for c in prior['costs']),validation_errors=len(prior.get('validation_errors',[])))
     folder=run/'analysis/prepared_background';folder.mkdir(parents=True,exist_ok=True)
     targets,units=initial_targets(run);source_key=fingerprint(targets);book_hash=digest(run/'inputs/textbook.pdf')
+    if prior:
+        prepared={t['id'] for t in prior['targets']};targets=[t for t in targets if t['id'] not in prepared];source_key=fingerprint(targets)
     from run_textbook_requirement_retrieval import find_catalog
     catalog=run/'analysis/document_background/catalog'
     if not (catalog/'catalog_manifest.json').exists():catalog=find_catalog(run)
@@ -453,12 +473,19 @@ def execute(run):
     from prepared_background_bundles import complete as complete_comparisons
     entries,spent,failed=complete_comparisons(folder,targets,entries,book_hash,call,validate_reviews,words,sentences)
     costs.extend(spent);errors.extend(failed)
-    report=dict(version=VERSION,prompt_key=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]),sharing_completed=True,model=os.environ.get('OPENAI_MODEL',MODEL),source_key=source_key,textbook_sha256=book_hash,targets=targets,requirements=entries,costs=costs,validation_errors=errors,
+    new_requests=sum(c['requests'] for c in costs);new_cached=sum(c['cached'] for c in costs)
+    compatibility=[]
+    if prior:
+        from reading_foundations import base_key
+        compatibility=list(dict.fromkeys([*prior.get('compatible_preparation_keys',[]),base_key(prior)]))
+        targets=[*prior['targets'],*targets];entries=[*prior['requirements'],*entries]
+        costs=[*prior['costs'],*costs];errors=[*prior.get('validation_errors',[]),*errors];source_key=fingerprint(targets)
+    report=dict(version=VERSION,prompt_key=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]),sharing_completed=True,model=os.environ.get('OPENAI_MODEL',MODEL),source_key=source_key,textbook_sha256=book_hash,targets=targets,requirements=entries,costs=costs,validation_errors=errors,compatible_preparation_keys=compatibility,
         counts=dict(total=len(entries),confirmed=sum(e['status']=='confirmed'for e in entries),partial=sum(e['status']=='partial'for e in entries),needs_review=sum(e['status'] not in {'confirmed','partial'}for e in entries),by_intent=dict(Counter(e['intent'] for e in entries)),supported_types=dict(Counter(e['knowledge_type'] for e in entries if e['status'] in {'confirmed','partial'})),detail_pairs=len(ambiguous),direct_definitions=0,triage_pairs=len(pairs)),policy='background questions only; never proves novel target claim')
     if (folder/'report.json').exists():
         old=json.loads((folder/'report.json').read_text());atomic_json(folder/'prior_reports'/(str(time.time_ns())+'.json'),old)
     atomic_json(folder/'report.json',report)
-    return dict(counts=report['counts'],requests=sum(c['requests']for c in costs),cached=sum(c['cached']for c in costs),validation_errors=len(errors))
+    return dict(counts=report['counts'],requests=new_requests,cached=new_cached,validation_errors=len(errors))
 
 
 def interpretation_key(report,entry):
@@ -497,8 +524,8 @@ def reviewed_interpretations(run,report):
 def read_prepared(run,include_enrichment=True):
     run=Path(run);path=run/'analysis/prepared_background/report.json'
     if not path.is_file():return {}
-    value=json.loads(path.read_text());targets,_=initial_targets(run)
-    if value.get('version')!=VERSION or value.get('prompt_key')!=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]) or value.get('source_key')!=fingerprint(targets) or value.get('textbook_sha256')!=digest(run/'inputs/textbook.pdf'):return {}
+    value=json.loads(path.read_text());targets,units=initial_targets(run)
+    if value.get('version')!=VERSION or value.get('prompt_key')!=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]) or value.get('source_key')!=fingerprint(value.get('targets',[])) or not saved_targets_match(value.get('targets',[]),targets,units) or value.get('textbook_sha256')!=digest(run/'inputs/textbook.pdf'):return {}
     value=reviewed_interpretations(run,value)
     if include_enrichment:
         from reading_foundations import merge

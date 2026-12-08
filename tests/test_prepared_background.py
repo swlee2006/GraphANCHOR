@@ -131,5 +131,19 @@ class PreparationTests(unittest.TestCase):
             atomic_json(path,dict(report,textbook_sha256='current-book'));self.assertTrue(read_prepared(tmp))
             atomic_json(path,dict(report,textbook_sha256='current-book',source_key='another-source'));self.assertEqual(read_prepared(tmp),{})
 
+    def test_rank_order_changes_do_not_invalidate_source_bound_reviews(self):
+        targets=[dict(id='a',quote='First source.'),dict(id='b',quote='Second source.')]
+        with tempfile.TemporaryDirectory() as tmp,patch('prepared_background.initial_targets',return_value=(list(reversed(targets)),{})),patch('prepared_background.digest',return_value='book'):
+            report=dict(requirements=[],counts={},targets=targets,version=VERSION,prompt_key=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]),source_key=fingerprint(targets),textbook_sha256='book')
+            atomic_json(Path(tmp)/'analysis/prepared_background/report.json',report)
+            self.assertTrue(read_prepared(tmp))
+
+    def test_old_targets_are_reused_only_when_their_actual_context_is_unchanged(self):
+        from prepared_background import target_record,saved_targets_match
+        unit=dict(id='old',quote='An original result.',event_ids=['event'],types=['observation'],frames=[],_preparation_context='Original context.')
+        saved=[target_record(unit,'event')]
+        self.assertTrue(saved_targets_match(saved,[dict(id='new')],{'old':unit}))
+        self.assertFalse(saved_targets_match(saved,[],{'old':dict(unit,_preparation_context='Changed context.')}))
+
 
 if __name__=='__main__':unittest.main()

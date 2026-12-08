@@ -121,7 +121,10 @@ def execute(run):
     from reading_foundations import safe_call as call
     from paper_readiness import inventory
     run=Path(run);inv=inventory(run);targets,_=initial_targets(run);saved=read_support(run,inv,targets)
-    if saved:return dict(requests=0,cached=True,links=len(saved['links']))
+    if saved:
+        completed={t['id'] for t in saved.get('targets',targets)}
+        if {t['id'] for t in targets}<=completed:return dict(requests=0,cached=True,links=len(saved['links']))
+        targets=[t for t in targets if t['id'] not in completed]
     folder=run/'analysis/paper_support';jobs,lookup=candidates(targets,inv)
     payload=dict(targets=[dict(id=j['id'],sentence=j['target']['quote'],context=j['target']['source_context'][:1600],candidate_ids=j['candidate_ids']) for j in jobs],
                  passages=[dict(id=alias,heading=p['heading'],sentences=[dict(index=i,text=s) for i,s in enumerate(p['sentences'])]) for alias,p in lookup.items()])
@@ -143,22 +146,33 @@ def execute(run):
             if any(not isinstance(d.get(k),str) or not 8<=len(d[k])<=700 for k in ['question','explanation','limitation']):continue
             accepted.append(dict(row,**{k:d[k] for k in ['role','question','explanation','limitation']}))
         links=accepted
-    report=dict(version=VERSION,prompt_key=PROMPT_KEY,model=os.environ.get('OPENAI_MODEL',MODEL),source_key=source_key(targets,inv),links=links,
+    new_requests=sum(c['requests'] for c in costs)
+    if saved:
+        targets=[*saved['targets'],*targets];links=[*saved['links'],*links];costs=[*saved['costs'],*costs];errors=[*saved.get('validation_errors',[]),*errors]
+    report=dict(version=VERSION,prompt_key=PROMPT_KEY,model=os.environ.get('OPENAI_MODEL',MODEL),targets=targets,source_key=source_key(targets,inv),links=links,
                 counts=dict(Counter(r['role'] for r in links)),costs=costs,validation_errors=errors)
     path=folder/'report.json'
     if path.is_file():atomic_json(folder/'prior_reports'/(fingerprint(json.loads(path.read_text()))+'.json'),json.loads(path.read_text()))
     atomic_json(path,report)
-    return dict(requests=sum(c['requests'] for c in costs),cached=False,links=len(links),roles=report['counts'],validation_errors=len(errors))
+    return dict(requests=new_requests,cached=False,links=len(links),roles=report['counts'],validation_errors=len(errors))
 
 
 def read_support(run,inventory,targets=None):
     path=Path(run)/'analysis/paper_support/report.json'
     if not path.is_file():return {}
-    if targets is None:
-        from prepared_background import initial_targets
-        targets,_=initial_targets(run)
+    from prepared_background import initial_targets,saved_targets_match
+    current,units=initial_targets(run)
+    targets=targets if targets is not None else current
     value=json.loads(path.read_text())
-    if value.get('version')!=VERSION or value.get('prompt_key')!=PROMPT_KEY or value.get('source_key')!=source_key(targets,inventory):return {}
+    recorded=value.get('targets')
+    if recorded is None:
+        candidates_path=path.with_name('candidates.json')
+        if candidates_path.is_file():
+            candidates=json.loads(candidates_path.read_text())
+            if candidates.get('source_key')==value.get('source_key'):recorded=[j['target'] for j in candidates.get('jobs',[])]
+    recorded=recorded if recorded is not None else targets
+    if value.get('version')!=VERSION or value.get('prompt_key')!=PROMPT_KEY or value.get('source_key')!=source_key(recorded,inventory) or not saved_targets_match(recorded,current,units):return {}
+    value['targets']=recorded
     from reading_editorial import apply
     value['links']=apply(run,'paper_support',value['links'])
     return value

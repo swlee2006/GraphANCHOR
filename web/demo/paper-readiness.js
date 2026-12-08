@@ -11,27 +11,13 @@ supportOverlay.onclick=()=>{readingSupport.overlay=!readingSupport.overlay;suppo
 claimAreaToggle.lastChild.textContent='핵심 문장 영역';
 eventControls.prepend(supportOverlay,supportBack);
 const supportHint=el('p','문장에 마우스를 올려 지도에서 위치를 찾고, 클릭해 교과서가 설명하는 구절과 남은 부분을 살펴보세요.','reading-support-hint');eventControls.after(supportHint);
-const paperFigureIndex=el('details',undefined,'reading-figure-index');paperFigureIndex.id='reading-figure-index';paperFigureIndex.hidden=true;supportHint.after(paperFigureIndex);
 function readingFigureButton(figure){
-  const button=readingPdfButton(figure.source),open=button.onclick;
+  const button=readingPdfButton(figure.source);
   const picture=button.querySelector('[data-lucide]');if(picture)picture.dataset.lucide='image';
   button.classList.remove('icon-button');button.classList.add('secondary','reading-figure-button');button.dataset.figureId=figure.id;
   button.title=figure.label+' · PDF '+figure.source.pdf_page+'쪽 · 그림과 캡션 보기';button.setAttribute('aria-label',button.title);
   button.append(document.createTextNode(figure.label+' · '+figure.source.pdf_page+'쪽'));
-  button.onclick=event=>{const core=eventUI.result?.claims.find(c=>figure.knowledge_ids?.includes(c.proposition_id));if(core)selectConceptClaim(core.event_id);return open(event);};
   return button;
-}
-function renderReadingFigures(){
-  const figures=readingSupport.value?.figures||[];paperFigureIndex.hidden=!figures.length;paperFigureIndex.replaceChildren();if(!figures.length)return;
-  const title=el('summary'),icon=el('i');icon.dataset.lucide='images';title.append(icon,document.createTextNode('논문의 그림·표 먼저 보기'));paperFigureIndex.append(title);
-  const list=el('div',undefined,'reading-figure-list');
-  for(const figure of figures){const entry=el('article');entry.append(readingFigureButton(figure));
-    const claims=eventUI.result.claims.filter(c=>figure.knowledge_ids.includes(c.proposition_id));
-    const links=el('div',undefined,'reading-figure-core-links');
-    for(const claim of claims){const link=el('button','핵심 문장 '+claim.number,'secondary');link.type='button';link.onclick=()=>selectConceptClaim(claim.event_id);links.append(link);}
-    if(!claims.length)links.append(el('small','현재 핵심 문장과의 연결 미확인'));
-    entry.append(links);list.append(entry);}
-  paperFigureIndex.append(list);icons();
 }
 const supportScope=el('details',undefined,'reading-support-scope');supportScope.append(el('summary','지도 표시 설정·분석 범위'));
 const supportScopeText=el('p');supportScope.append(supportScopeText);eventScreen.append(supportScope);
@@ -154,7 +140,7 @@ loadEvents=async function(){
     if(run!==state.run||request!==readingSupport.request)return;
     readingSupport.value=value;readingSupport.error=null;
   }catch(error){if(run!==state.run||request!==readingSupport.request)return;readingSupport.value=null;readingSupport.error=error.message;}
-  applyReadingSupport();renderConceptInspector();renderReadingFigures();
+  applyReadingSupport();renderConceptInspector();
 };
 // Old readiness links open the same proposition map, never a parallel workspace.
 const supportBeforeRefresh=refreshView;
@@ -263,8 +249,10 @@ function renderReadinessUnit(unit){
   compareButton.onclick=()=>{rememberReadingPlace(unit);readingCompare.click();};
   const original=el('button','원문 문장에서 보기','secondary');original.type='button';original.id='reading-evidence-propositions';original.onclick=()=>openReadingOriginal(unit);
   nav.append(compareButton,original);card.append(nav);
-  if(unit.figures?.length){const figures=el('div',undefined,'reading-linked-figures');figures.append(el('small','함께 볼 그림·표'));
-    for(const figure of unit.figures)figures.append(readingFigureButton(figure));card.append(figures);}
+  const selectedClaim=eventUI.result?.claims.find(c=>c.proposition_id===unit.id),rankingFigures=selectedClaim?.selection_basis?.figure_relevance?.evidence?.[0]?.figure_ids||[];
+  const linkedFigures=[...new Map([...(unit.figures||[]),...(readingSupport.value?.figures||[]).filter(f=>rankingFigures.includes(f.id))].map(f=>[f.id,f])).values()];
+  if(linkedFigures.length){const figures=el('div',undefined,'reading-linked-figures');figures.append(el('small','함께 볼 그림·표'));
+    for(const figure of linkedFigures)figures.append(readingFigureButton(figure));card.append(figures);}
   for(const [button,name] of [[compareButton,'columns-2'],[original,'file-text']]){const icon=el('i');icon.dataset.lucide=name;button.prepend(icon);}
   const support=el('details',undefined,'readiness-paper-support');support.id='reading-paper-support';
   const supportTitle=el('summary'),supportIcon=el('i');supportIcon.dataset.lucide='flask-conical';

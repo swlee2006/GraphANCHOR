@@ -29,7 +29,7 @@ def build(folder):
     rawdir=revision("propositions","propositions");eventdir=revision("events","events")
     raw=read_result(bundle,rawdir);events=read_events(bundle,rawdir,eventdir)
     abstract=extract_abstract(folder/"inputs/paper.pdf")
-    ranking=rank_for_views(raw["propositions"],events,abstract)
+    ranking=rank_for_views(raw["propositions"],events,abstract,paper_path=folder/"inputs/paper.pdf")
     selected={p["proposition_id"] for p in ranking["sources"]["paper"][:12]}
     papers=[p for p in raw["propositions"] if p["proposition_id"] in selected]
     base=[p for p in raw["propositions"] if p["source"]=="base"]

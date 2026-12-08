@@ -7,6 +7,7 @@ class FigureTests(unittest.TestCase):
     def test_panel_callouts_map_to_figures_and_supplements_stay_distinct(self):
         self.assertEqual(callouts('The variants were tested (Figs. 1A and 2A and figs. S3A and S8A).'),['figure_1','figure_2','figure_S3','figure_S8'])
         self.assertEqual(callouts('See Table 2 and Figure 3B.'),['table_2','figure_3'])
+        self.assertEqual(callouts('Metabolites increased (Supplementary Fig. 2).'),['figure_S2'])
 
     def test_caption_is_a_source_locator_not_an_invented_image_interpretation(self):
         structure=dict(paragraphs=[dict(section_role='caption',text='Fig. 2. Mutants were compared with wild type.',unit_id='b',page_1_based=3),dict(section_role='caption',text='(A) A caption continuation.',unit_id='c',page_1_based=3)])

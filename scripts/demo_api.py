@@ -421,7 +421,7 @@ def create_app(run_root=None, options=None):
             try: events=read_events(bundle_folder(run_id),proposition_folder(run_id),event_folder(run_id))
             except (ValueError,OSError) as exc: raise HTTPException(409,str(exc))
         from paper_abstract import extract_abstract
-        return rank_for_views(raw["propositions"],events,extract_abstract(source_path(run_id,"paper")))
+        return rank_for_views(raw["propositions"],events,extract_abstract(source_path(run_id,"paper")),paper_path=source_path(run_id,"paper"))
 
     @app.get("/api/runs/{run_id}/source-page/image")
     def source_image(run_id:str,source:str,page:int):
@@ -696,7 +696,7 @@ def create_app(run_root=None, options=None):
                 from proposition_highlights import rank_for_views
                 from concept_event_projection import project_concepts
                 from paper_abstract import extract_abstract
-                ranking=rank_for_views(read_result(bundle,proposition_folder(run_id))["propositions"],result,extract_abstract(source_path(run_id,"paper")))
+                ranking=rank_for_views(read_result(bundle,proposition_folder(run_id))["propositions"],result,extract_abstract(source_path(run_id,"paper")),paper_path=source_path(run_id,"paper"))
                 preparation=folder/"initial_relations.json"
                 ready=json.loads(preparation.read_text(encoding="utf-8")) if preparation.is_file() else None
                 from background_requirements import read_report
@@ -911,7 +911,7 @@ def create_app(run_root=None, options=None):
         try:
             result=read_events(bundle,raw,event_folder(run_id))
             props=read_result(bundle,raw)["propositions"]
-            ranking=rank_for_views(props,result,extract_abstract(source_path(run_id,"paper")))
+            ranking=rank_for_views(props,result,extract_abstract(source_path(run_id,"paper")),paper_path=source_path(run_id,"paper"))
             plan=make_plan(result,props,ranking,limit,target or None,concept or None,expanded)
         except (ValueError,OSError) as exc:raise HTTPException(409,str(exc))
         return plan,cache_folder(job_folder(run_id)/"analysis",result)

@@ -36,20 +36,15 @@ def main():
             off=blue(page.locator('#event-graph').screenshot());page.locator('#reading-support-overlay').click();page.wait_for_timeout(100)
             record['blue_explanation_pixels_added']=on-off;assert on-off>100
             assert positions==page.evaluate('eventUI.cy.nodes().map(n=>[n.id(),n.position()])')
-            page.locator('#reading-figure-index>summary').click()
-            available=page.evaluate('readingSupport.value.figures.length');assert available>0
-            figure=page.locator('#reading-figure-index .reading-figure-button').first;figure.click()
-            page.wait_for_selector('#source-pdf-dialog[open] .source-pdf-sheet:not([hidden])')
-            assert page.locator('#source-pdf-dialog .source-pdf-sheet').get_attribute('data-match-status')=='matched'
-            assert page.locator('#source-pdf-dialog .source-pdf-highlight').count()>0
-            page.get_by_role('button',name='원문 닫기',exact=True).click();record['figure_caption_highlight']=True;record['available_figures_and_tables']=available
-            page.locator('#reading-figure-index>summary').click()
-            page.locator('#reading-support-overview').click();page.wait_for_timeout(100)
             page.screenshot(path=str(a.output/f'case-{n}-overview.png'),full_page=True)
             page.locator('.workspace-core-item').filter(has_text=phrase).first.click();page.wait_for_selector('#reading-support-evidence')
             selected=page.evaluate('eventUI.focusClaim');panel=page.locator('#reading-support-evidence')
             page.wait_for_timeout(100)
             assert page.evaluate('(()=>{const r=eventUI.claimAreaRegions.find(r=>r.claim===eventUI.focusClaim);return r.points.every(p=>p.x>=-1&&p.y>=-1&&p.x<=eventUI.cy.width()+1&&p.y<=eventUI.cy.height()+1);})()'),'Selected enclosure should fit without clipping'
+            linked=panel.locator('.reading-figure-button');assert linked.count()>0
+            linked.first.click();page.wait_for_selector('#source-pdf-dialog[open] .source-pdf-sheet:not([hidden])')
+            assert page.locator('#source-pdf-dialog .source-pdf-highlight').count()>0
+            page.get_by_role('button',name='원문 닫기',exact=True).click();record['selection_figure_source_highlight']=True
             record['visible_questions']=sum(x.is_visible() for x in panel.locator('.readiness-preparation-item').all())
             assert 1<=record['visible_questions']<=3
             assert panel.locator('.readiness-additional[open]').count()==0
