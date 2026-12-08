@@ -74,9 +74,11 @@ class NativePipelineTests(unittest.TestCase):
                         f"Retrieval supports memory after {timing} delays in this synthetic example that is only used for automated testing of a full document.", fontsize=11)
                 doc.save(paper)
             args = argparse.Namespace(output_dir=run / "analysis", paper=paper, textbook=None)
-            with patch("kg_native_demo_build.infer", side_effect=self.fake_D), patch("document_flow._request", side_effect=self.fake_flow) as flow_request, patch("run_reading_questions.execute"), contextlib.redirect_stdout(io.StringIO()):
+            with patch("kg_native_demo_build.infer", side_effect=self.fake_D), patch("document_flow._request", side_effect=self.fake_flow) as flow_request, patch("run_reading_questions.execute"), patch("paper_content_roles.execute",return_value={"requests":0}), patch("paper_claim_relations.execute",side_effect=ValueError("synthetic unavailable relationship")), contextlib.redirect_stdout(io.StringIO()):
                 pipeline(args)
             flow_request.assert_not_called()
+            peer_state=json.loads((run/"analysis/paper_claim_relations/unavailable.json").read_text())
+            self.assertEqual(peer_state["policy"],"unreviewed_relationships_not_assumed_disconnected")
             value = snapshot(run)
             self.assertEqual(self.input_count, 3)
             self.assertEqual(value["analysis"]["paragraphs"], 3)

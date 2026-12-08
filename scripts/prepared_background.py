@@ -531,6 +531,8 @@ def read_prepared(run,include_enrichment=True):
     if include_enrichment:
         from reading_foundations import merge
         value=merge(run,value)
+        from background_gap_repair import merge as merge_gaps
+        value=merge_gaps(run,value)
     return value
 
 

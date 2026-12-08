@@ -275,7 +275,7 @@ function renderReadinessUnit(unit){
       requirements.push({id:'legacy-'+index,status:unit.coverage.status==='covered'?'confirmed':'partial',question:scope?'교과서는 “'+(scope.length>90?scope.slice(0,89)+'…':scope)+'”를 어떻게 설명하나요?':'교과서는 이 핵심 문장의 어떤 부분을 설명하나요?',source:answer.unit,explanation:row.explanation,limitation:row.limitation});
     }
   }
-  requirements.sort((a,b)=>(['confirmed','partial'].includes(b.status)-['confirmed','partial'].includes(a.status))||((b.priority==='foundation')-(a.priority==='foundation'))||((a.intent==='what')-(b.intent==='what')));
+  requirements.sort((a,b)=>(['confirmed','partial'].includes(b.status)-['confirmed','partial'].includes(a.status))||((b.priority==='gap_repair')-(a.priority==='gap_repair'))||((b.priority==='foundation')-(a.priority==='foundation'))||((a.intent==='what')-(b.intent==='what')));
   const extraQuestions=el('details',undefined,'readiness-more-questions');extraQuestions.append(el('summary','배경 질문 '+Math.max(0,requirements.length-3)+'개 더 보기'));
   for(const [index,r] of requirements.entries()){
     const item=el('article',undefined,'readiness-preparation-item');item.dataset.preparationId=r.id;

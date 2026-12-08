@@ -8,6 +8,8 @@ from reading_foundations import enrich
 from paper_support import execute as paper_support
 from paper_content_roles import execute as prepare_roles
 from stable_qwen import atomic_json
+from paper_claim_relations import execute as prepare_relations
+from background_gap_repair import execute as repair_gaps
 
 
 def main():
@@ -16,7 +18,7 @@ def main():
     runs=[a.run] if a.run else sorted(r for r in a.run_root.iterdir() if (r/'analysis/prepared_background/report.json').is_file())
     for run in runs:
         start=time.perf_counter();result=dict(run=run.name)
-        for name,action in [('content_roles',lambda:prepare_roles(run)),('background_requirements',lambda:prepare_background(run)),('textbook',lambda:enrich(run,read_prepared(run,include_enrichment=False))),('paper',lambda:paper_support(run))]:
+        for name,action in [('content_roles',lambda:prepare_roles(run)),('paper_relations',lambda:prepare_relations(run)),('background_requirements',lambda:prepare_background(run)),('textbook',lambda:enrich(run,read_prepared(run,include_enrichment=False))),('gap_repair',lambda:repair_gaps(run)),('paper',lambda:paper_support(run))]:
             try:result[name]=action()
             except Exception as exc:result[name]=dict(status='failed',error_type=type(exc).__name__)
             atomic_json(run/'analysis/reading_support_refinement_status.json',result)

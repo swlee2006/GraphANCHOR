@@ -43,6 +43,12 @@ def analyze(run, stage, resume=False):
         (analysis/"paper_content_roles/unavailable.json").unlink(missing_ok=True)
     except Exception as exc:
         atomic_json(analysis/"paper_content_roles/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="fallback_abstract_ranking_no_invented_roles"))
+    try:
+        from paper_claim_relations import execute as prepare_paper_relations
+        stage("paper_claim_relations",lambda:prepare_paper_relations(run))
+        (analysis/"paper_claim_relations/unavailable.json").unlink(missing_ok=True)
+    except Exception as exc:
+        atomic_json(analysis/"paper_claim_relations/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="unreviewed_relationships_not_assumed_disconnected"))
     prepare_textbook(run,stage,resume)
     try:
         from paper_support import execute as prepare_paper_support
@@ -88,6 +94,13 @@ def prepare_textbook(run,stage,resume=False):
                 (analysis/"reading_foundations/unavailable.json").unlink(missing_ok=True)
         except Exception as exc:
             atomic_json(analysis/"reading_foundations/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="prior_verified_background_preserved"))
+        if (analysis/'prepared_background/report.json').is_file():
+            try:
+                from background_gap_repair import execute as repair_gaps
+                stage("targeted_background_repair",lambda:repair_gaps(run))
+                (analysis/"background_gap_repair/unavailable.json").unlink(missing_ok=True)
+            except Exception as exc:
+                atomic_json(analysis/"background_gap_repair/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="prior_verified_background_preserved"))
 
 def pipeline(args):
     """Only uploads select this branch; it has no PURE environment requirement."""

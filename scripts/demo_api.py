@@ -73,7 +73,7 @@ def create_app(run_root=None, options=None):
                             '<script defer src="/assets/source-pdf.js"></script>\n'
                             '<script defer src="/assets/reading-scope.js"></script>\n</head>')
         page=page.replace('</head>','<link rel="stylesheet" href="/assets/reading-workspace.css">\n<script defer src="/assets/reading-workspace.js"></script>\n<script defer src="/assets/reading-interactions.js"></script>\n<link rel="stylesheet" href="/assets/textbook-map.css">\n<script defer src="/assets/textbook-map.js"></script>\n</head>')
-        page=page.replace('</head>','<link rel="stylesheet" href="/assets/paper-readiness.css">\n<script defer src="/assets/paper-readiness-map.js"></script>\n<script defer src="/assets/paper-readiness.js"></script>\n</head>')
+        page=page.replace('</head>','<link rel="stylesheet" href="/assets/paper-readiness.css">\n<script defer src="/assets/paper-readiness-map.js"></script>\n<script defer src="/assets/paper-readiness.js"></script>\n<script defer src="/assets/paper-relations.js"></script>\n</head>')
         return HTMLResponse(page.replace("<body>", '<body class="kg-focus">'))
 
     @app.get("/api/runs")
@@ -715,6 +715,8 @@ def create_app(run_root=None, options=None):
                                      categories=selected_categories,depth=depth,background_limit=background_limit,
                                      knowledge_types=selected_types,background_target=background_target or None,relation_review=relations,expansions=expansion_settings,
                                      question_expansions=json.loads(question_expansions) if question_expansions else None)
+                from paper_claim_relations import read_report as read_paper_relations,project as project_paper_relations
+                view['paper_relations']=project_paper_relations(read_paper_relations(job_folder(run_id)),view['claims'])
                 has_answers=questions and any(a['status'] in {'direct','partial'} for g in questions['goals'] for q in g['questions'] for a in q['answers'])
                 view['reading_questions']=questions if has_answers else None
                 view['reading_questions_status']=dict(counts=questions['counts'],generation_counts=questions['generation_counts'],activated=bool(has_answers)) if questions else dict(activated=False)

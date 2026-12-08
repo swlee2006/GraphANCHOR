@@ -399,7 +399,7 @@ function readingCoreOrderEdges(value){
 }
 
 function readingLayoutKey(cy,value){
-  return ['rounded-clusters-v4',state.run,value.claims.map(c=>c.proposition_id).join(','),cy.nodes().filter(n=>n.data('kind')==='support-space').map(n=>n.id()).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
+  return ['reviewed-relations-v3',value.paper_relations?.revision||value.paper_relations?.source_key||'',state.run,value.claims.map(c=>c.proposition_id).join(','),cy.nodes().filter(n=>n.data('kind')==='support-space').map(n=>n.id()).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
 }
 function arrangeReadingSources(cy,value){
   eventUI.readingScene=null;
@@ -408,7 +408,7 @@ function arrangeReadingSources(cy,value){
   if(!paper.length)return;
   const key=readingLayoutKey(cy,value);
   if(eventUI.localLayout?.key!==key){
-    eventUI.clusterPacking=GraphAnchorReadingOverlay.packClusters(cy,value.claims);
+    eventUI.clusterPacking=GraphAnchorReadingOverlay.packClusters(cy,value.claims,value.paper_relations?.relations||[]);
     eventUI.localLayout={key,core:Object.fromEntries(paper.map(n=>[n.id(),{...n.position()}])),background:new Map()};
   }
   const cache=eventUI.localLayout;
@@ -473,6 +473,8 @@ function readingEventGroup(cy,ids){
   const edges=nodes.connectedEdges('[kind="argument"]');return nodes.union(edges).union(edges.connectedNodes()).union(cy.nodes().filter(n=>n.data('kind')==='support-space'&&ids.includes(n.data('support_claim'))));
 }
 function selectReadingBackgroundArea(point){
+  if(typeof selectPaperRelationAt==='function'&&selectPaperRelationAt(point))return true;
+  const label=eventUI.claimLabelHits?.find(h=>point.x>=h.x1&&point.x<=h.x2&&point.y>=h.y1&&point.y<=h.y2);if(label){selectConceptClaim(label.claim);return true;}
   if(!point)return false;
   const support=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);
   if(support){selectConceptClaim(support.claim);
@@ -501,7 +503,7 @@ function installClaimHighlights(cy,value){
     handles?.begin();
     cy.edges().removeClass("group-connection-replaced");cy.elements().removeClass("background-preview");
     const active=eventUI.previewClaim||eventUI.focusClaim;
-    eventUI.claimAreaRegions=[];
+    eventUI.claimAreaRegions=[];eventUI.claimLabelHits=[];
     if(!claimAreaInput.checked){handles?.end();return;}
     if(typeof GraphAnchorReadingOverlay!=='undefined'){
       const pad=28*cy.zoom(),all=[];
@@ -509,12 +511,21 @@ function installClaimHighlights(cy,value){
         const group=readingEventGroup(cy,claim.member_event_ids).nodes();if(!group.length)continue;
         const points=GraphAnchorReadingOverlay.region(group.map(n=>{const b=n.renderedBoundingBox({includeLabels:true});return [
           {x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),pad);
-        all.push(...points);const hovered=claim.event_id===active;
+        all.push(...points);const peer=typeof paperRelationUI!=='undefined'&&value.paper_relations?.relations.find(r=>r.id===paperRelationUI.selected);
+        const hovered=claim.event_id===active||peer&&[peer.left,peer.right].includes(claim.proposition_id);
         GraphAnchorReadingOverlay.outline(context,points);context.fillStyle=hovered?'rgba(190,87,100,.12)':'rgba(190,87,100,.045)';
         context.strokeStyle=hovered?'#b75f70':'rgba(183,95,112,.5)';context.lineWidth=hovered?2.2:1.1;context.fill();context.stroke();
         const box=group.renderedBoundingBox({includeLabels:true});
         context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#965260';
-        context.fillText(String(claim.number).padStart(2,'0')+(claim.selection_basis?.content_role?' · '+claim.selection_basis.content_role.label:''),box.x1-5,box.y1-6);
+        const title=String(claim.number).padStart(2,'0')+(claim.selection_basis?.content_role?' · '+claim.selection_basis.content_role.label:''),width=context.measureText(title).width+10;
+        const cx=points.reduce((s,p)=>s+p.x,0)/points.length,top=Math.min(...points.map(p=>p.y));
+        const choices=[{x:cx-width/2,y:top-19},{x:box.x1-5,y:box.y1-22},{x:cx-width/2,y:top+4},{x:box.x2-width,y:box.y2+4}];
+        const nodeBoxes=cy.nodes().filter(n=>n.data('kind')!=='support-space').map(n=>n.renderedBoundingBox({includeLabels:true}));
+        const overlap=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
+        const candidates=choices.map(p=>({x1:Math.max(3,Math.min(w-width-3,p.x)),y1:Math.max(3,Math.min(h-22,p.y))})).map(p=>({...p,x2:p.x1+width,y2:p.y1+19}));
+        const label=candidates.sort((a,b)=>[...eventUI.claimLabelHits,...nodeBoxes].reduce((s,o)=>s+overlap(a,o)-overlap(b,o),0))[0];
+        context.fillStyle='#fcf7f8';context.fillRect(label.x1,label.y1,width,19);context.fillStyle='#965260';context.fillText(title,label.x1+5,label.y1+13);
+        eventUI.claimLabelHits.push({...label,claim:claim.event_id});
         eventUI.claimAreaRegions.push({claim:claim.event_id,points,nodeIds:group.map(n=>n.id()),area:box.w*box.h});
       }
       if(all.length){
@@ -556,6 +567,7 @@ function installClaimHighlights(cy,value){
           eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:x,y1:y,x2:x+width,y2:y+21},filled:nodes.length>0});
         }
       }
+      if(typeof drawPaperRelations==='function')drawPaperRelations(context,cy,value,eventUI.claimAreaRegions,active);
     }
     if(!active){handles?.end();return;}
     const outline=(box,title,color,strong=false)=>{
