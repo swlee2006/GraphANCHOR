@@ -58,7 +58,9 @@ function applyReadingSupport(){
   for(const [color,label] of [['#939b98','논문의 개념 · 붉은 영역은 핵심 문장'],['#5d9fcd','교과서의 설명 기여 · 문장 전체의 설명을 뜻하지 않음']]){
     const span=el('span'),mark=el('b');mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
   }
-  eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · 파란 구역에서 교과서가 설명하는 배경을 확인하세요.'+(projection.pending?' 아직 배경 검토가 끝나지 않은 문장 '+projection.pending+'개가 있습니다.':'');
+  const supportMessage=projection.parts.length?'파란 구역에서 교과서가 설명하는 배경을 확인하세요.':saved?'검토한 후보에서 설명을 확인하지 못했습니다. 교재 전체에 해당 지식이 없다는 뜻은 아닙니다.':readingSupport.error?'교과서 설명을 불러오지 못했습니다.':'교과서 설명을 확인하는 중입니다.';
+  const incompletePaper=saved?.analysis?.extraction?.failed||0;
+  eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · '+supportMessage+(projection.pending?' 아직 배경 검토가 끝나지 않은 문장 '+projection.pending+'개가 있습니다.':'')+(incompletePaper?' 논문 분석 미완료 '+incompletePaper+'문단.':'');
   const a=saved?.analysis;
   supportScopeText.textContent='영역은 현재 선정된 핵심 문장들의 문장 묶음입니다. 논문 전체 문장·그림·표를 빠짐없이 표시한 것은 아닙니다. 파란색은 확인된 교과서 설명이며 개인의 이해도를 측정하지 않습니다. 같은 개념을 공유해도 다른 문장의 설명으로 확대하지 않습니다. 면적·거리·색의 비율은 준비도 점수가 아닙니다.'+
     (a?` 전체 인식 범위: ${a.paragraphs}문단, 지식 조각 ${a.knowledge_units}개. 추출 실패 ${a.extraction.failed||0}문단, 추출 미완료 ${a.extraction.pending||0}문단.`:' 교과서 검토 결과를 아직 불러오지 못해 설명 범위 판단을 보류합니다.')+(saved?.retrieval_review?.status==='partial'?' 기존 추가 검색 근거 일부는 검토가 완료되지 않았습니다.':'');

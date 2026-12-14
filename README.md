@@ -103,7 +103,7 @@ python scripts/audit_publication.py
 
 ## Examples and evaluation
 
-Test-Enhanced Learning, Cas9, 학습 후 카페인과 기억 연구를 실제 사례로 실행했습니다. [사례 안내](docs/demo-cases.md)와 [집계 결과](examples/evaluation-summary.json)에는 분석 범위와 실패·미검토 한계를 함께 기록했습니다.
+현재는 같은 Cas9 논문을 생물학·임상간호학·물리학 교재의 일곱 조합으로 진단했습니다. 임상 교재의 유효한 배경을 최종 연결에서 놓치는 문제가 남아 있으며, 파란색의 면적·개수로 준비도를 판정하지 않습니다. Test-Enhanced Learning, Cas9, 학습 후 카페인과 기억 연구의 과거 실행 기록도 구분해 보존했습니다. [사례 안내](docs/demo-cases.md)와 [집계 결과](examples/evaluation-summary.json)에는 분석 범위와 실패·미검토 한계를 함께 기록했습니다.
 
 원문 PDF, 전체 추출 텍스트, API 원응답과 개인 실행 폴더는 배포하지 않습니다. 각자가 적법하게 확보한 파일로 실행해야 합니다. [자료 범위](docs/data-and-privacy.md)를 확인하세요.
 

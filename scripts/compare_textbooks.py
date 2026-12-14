@@ -75,9 +75,15 @@ def main():
     p.add_argument('--output-root',type=Path,required=True);p.add_argument('--cache-policy',choices=['off','exact'],default='off');p.add_argument('--case',nargs='+')
     args=p.parse_args();manifest=json.loads(args.manifest.read_text());root=args.output_root;root.mkdir(parents=True,exist_ok=True)
     for case in manifest['cases']:case.setdefault('run_id',str(uuid.uuid4()))
+    batch=root.parent/'comparison_batches'/str(time.time_ns());batch.mkdir(parents=True)
+    for name in ['comparison_manifest.json','comparison_results.json']:
+        old=root.parent/name
+        if old.is_file():shutil.copy2(old,batch/('previous_'+name))
+    atomic_json(batch/'comparison_manifest.json',manifest)
     atomic_json(root.parent/'comparison_manifest.json',manifest)
     cases=[c for c in manifest['cases'] if not args.case or c['name'] in args.case]
     with ThreadPoolExecutor(max_workers=2) as pool:
         results=list(pool.map(lambda c:execute(c,manifest,args.paper_run,root,args.cache_policy),cases))
+    atomic_json(batch/'comparison_results.json',results)
     atomic_json(root.parent/'comparison_results.json',results)
 if __name__=='__main__':main()

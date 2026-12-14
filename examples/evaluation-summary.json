@@ -132,5 +132,291 @@
     "Source-specific PDF intake adjustments and assistant review/display corrections are included.",
     "Figures, tables and mathematical content are not comprehensively interpreted.",
     "No personal mastery, readiness percentage or learning gain is measured."
-  ]
+  ],
+  "historical_scope_notice": "The original three-case records below are historical and include mixed model/cache conditions. They are not the current protocol.",
+  "current_protocol_evaluation": {
+    "date": "2026-12-14",
+    "paper": "Jinek et al. (2012), A Programmable Dual-RNA–Guided DNA Endonuclease in Adaptive Bacterial Immunity",
+    "textbooks": [
+      "Campbell Biology, 12th ed.",
+      "OpenStax Medical-Surgical Nursing (2024)",
+      "OpenStax College Physics 2e"
+    ],
+    "scenarios": [
+      {
+        "name": "campbell",
+        "questions": 35,
+        "positive": 7,
+        "by_paper_role": {
+          "background": {
+            "questions": 10,
+            "positive": 5,
+            "needs_review": 5,
+            "tested_question_support_ratio": 0.5
+          },
+          "method": {
+            "questions": 5,
+            "positive": 1,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.2
+          },
+          "result": {
+            "questions": 16,
+            "positive": 0,
+            "needs_review": 16,
+            "tested_question_support_ratio": 0.0
+          },
+          "contribution": {
+            "questions": 4,
+            "positive": 1,
+            "needs_review": 3,
+            "tested_question_support_ratio": 0.25
+          }
+        }
+      },
+      {
+        "name": "clinical",
+        "questions": 33,
+        "positive": 0,
+        "by_paper_role": {
+          "background": {
+            "questions": 9,
+            "positive": 0,
+            "needs_review": 9,
+            "tested_question_support_ratio": 0.0
+          },
+          "method": {
+            "questions": 4,
+            "positive": 0,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.0
+          },
+          "result": {
+            "questions": 16,
+            "positive": 0,
+            "needs_review": 16,
+            "tested_question_support_ratio": 0.0
+          },
+          "contribution": {
+            "questions": 4,
+            "positive": 0,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.0
+          }
+        }
+      },
+      {
+        "name": "physics",
+        "questions": 37,
+        "positive": 0,
+        "by_paper_role": {
+          "background": {
+            "questions": 10,
+            "positive": 0,
+            "needs_review": 10,
+            "tested_question_support_ratio": 0.0
+          },
+          "method": {
+            "questions": 5,
+            "positive": 0,
+            "needs_review": 5,
+            "tested_question_support_ratio": 0.0
+          },
+          "result": {
+            "questions": 18,
+            "positive": 0,
+            "needs_review": 18,
+            "tested_question_support_ratio": 0.0
+          },
+          "contribution": {
+            "questions": 4,
+            "positive": 0,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.0
+          }
+        }
+      },
+      {
+        "name": "campbell_clinical",
+        "questions": 33,
+        "positive": 4,
+        "by_paper_role": {
+          "background": {
+            "questions": 9,
+            "positive": 3,
+            "needs_review": 6,
+            "tested_question_support_ratio": 0.3333333333333333
+          },
+          "method": {
+            "questions": 4,
+            "positive": 0,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.0
+          },
+          "result": {
+            "questions": 16,
+            "positive": 1,
+            "needs_review": 15,
+            "tested_question_support_ratio": 0.0625
+          },
+          "contribution": {
+            "questions": 4,
+            "positive": 0,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.0
+          }
+        }
+      },
+      {
+        "name": "campbell_physics",
+        "questions": 37,
+        "positive": 5,
+        "by_paper_role": {
+          "background": {
+            "questions": 9,
+            "positive": 2,
+            "needs_review": 7,
+            "tested_question_support_ratio": 0.2222222222222222
+          },
+          "method": {
+            "questions": 5,
+            "positive": 2,
+            "needs_review": 3,
+            "tested_question_support_ratio": 0.4
+          },
+          "result": {
+            "questions": 18,
+            "positive": 0,
+            "needs_review": 18,
+            "tested_question_support_ratio": 0.0
+          },
+          "contribution": {
+            "questions": 5,
+            "positive": 1,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.2
+          }
+        }
+      },
+      {
+        "name": "clinical_physics",
+        "questions": 32,
+        "positive": 0,
+        "by_paper_role": {
+          "background": {
+            "questions": 8,
+            "positive": 0,
+            "needs_review": 8,
+            "tested_question_support_ratio": 0.0
+          },
+          "method": {
+            "questions": 4,
+            "positive": 0,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.0
+          },
+          "result": {
+            "questions": 16,
+            "positive": 0,
+            "needs_review": 16,
+            "tested_question_support_ratio": 0.0
+          },
+          "contribution": {
+            "questions": 4,
+            "positive": 0,
+            "needs_review": 4,
+            "tested_question_support_ratio": 0.0
+          }
+        }
+      },
+      {
+        "name": "all_three",
+        "questions": 31,
+        "positive": 7,
+        "by_paper_role": {
+          "background": {
+            "questions": 8,
+            "positive": 3,
+            "needs_review": 5,
+            "tested_question_support_ratio": 0.375
+          },
+          "method": {
+            "questions": 4,
+            "positive": 1,
+            "needs_review": 3,
+            "tested_question_support_ratio": 0.25
+          },
+          "result": {
+            "questions": 15,
+            "positive": 1,
+            "needs_review": 14,
+            "tested_question_support_ratio": 0.06666666666666667
+          },
+          "contribution": {
+            "questions": 4,
+            "positive": 2,
+            "needs_review": 2,
+            "tested_question_support_ratio": 0.5
+          }
+        }
+      }
+    ],
+    "scope": "Same eight selected paper sentences in the seven-condition diagnostic. Follow-up extraction recovery is a separate run. These are not readiness percentages or isolated causal estimates.",
+    "extraction": {
+      "paper_paragraphs": 22,
+      "source_structure_valid": 21,
+      "nonempty_extractions": 18,
+      "no_units": 3,
+      "failed": 1,
+      "core_sentences": 8,
+      "recovered_mutant_vs_WT_experiment": true,
+      "additional_model_calls_for_annotation_recovery": 0,
+      "blue_display_aspects": 12
+    },
+    "browser": {
+      "cases": 7,
+      "common_core_nodes": 43,
+      "maximum_coordinate_difference": 0.0
+    },
+    "same_model_context_matched_baseline": {
+      "sample": 6,
+      "same_original_sample": true,
+      "model": "Qwen4-35B-A3B-NVFP4",
+      "preferences": {
+        "order_sensitive": 1,
+        "direct": 5
+      },
+      "interpretation": "No advantage of structured explanation text demonstrated. Does not test retrieval, map navigation or student outcomes. Earlier context-omitting comparisons are superseded."
+    },
+    "fact_check": {
+      "model": "yaxili96/FactCG-DeBERTa-v3-Large",
+      "sample": 23,
+      "threshold_0_5_flags": {
+        "False": 21,
+        "True": 2
+      },
+      "adopted_as_accuracy": false,
+      "reason": "English translation and domain calibration are unresolved; an exact supported control scored below 0.5. Disagreement is a review signal, not 21 proven hallucinations."
+    },
+    "retrieval": {
+      "scores": {
+        "recall@3": 0.25666666666666665,
+        "recall@5": 0.4366666666666667,
+        "recall@10": 0.7133333333333333,
+        "ndcg@5": 0.6296575319831298
+      },
+      "queries": 9,
+      "queries_with_judged_useful_passages": 5,
+      "judged": 108,
+      "candidates": 108,
+      "policy": "ranx pooled-candidate metrics; not exhaustive retrieval recall or validated task success"
+    },
+    "remaining_problems": [
+      "Clinical and cross-domain foundations still have significant false negatives at need decomposition/review, even where retrieval finds the evidence.",
+      "Multi-book fresh inference can lose or rephrase single-book needs; exact mode retains previously verified same-source evidence, not a larger readiness percentage.",
+      "One paper paragraph remains unresolved; figures/formulas/tables are not exhaustively interpreted.",
+      "Text-answer superiority, individual mastery, difficulty scores and learning benefit remain unverified."
+    ],
+    "participants": 0
+  }
 }
