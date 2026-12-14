@@ -119,6 +119,35 @@ def create_app(run_root=None, options=None):
         try:return library.update(book_id,title,course,archived)
         except ValueError as exc:raise HTTPException(422,str(exc)) from exc
 
+    @app.post("/api/library/relevance")
+    async def library_relevance(paper:UploadFile=File(...),library_books:str=Form(...)):
+        try:
+            ids=json.loads(library_books)
+            if not isinstance(ids,list) or not ids or any(not isinstance(i,str) for i in ids):raise ValueError()
+            for identifier in ids:library.get(identifier)
+        except (ValueError,TypeError):raise HTTPException(422,"사용할 교재를 선택해 주세요.")
+        identifier=uuid.uuid4().hex;folder=root/'_preflight'/identifier;folder.mkdir(parents=True)
+        pdf=folder/'paper.pdf';size=0
+        try:
+            with pdf.open('wb') as handle:
+                while chunk:=await paper.read(1024*1024):
+                    size+=len(chunk)
+                    if size>256*1024*1024:raise HTTPException(413,"PDF exceeds 256 MiB")
+                    handle.write(chunk)
+            import fitz
+            with fitz.open(pdf) as doc:
+                if not doc.is_pdf or doc.needs_pass or not len(doc):raise ValueError('Unreadable PDF')
+            from book_relevance import inspect
+            value=await run_in_threadpool(inspect,library,pdf,ids)
+            value['preflight_id']=identifier;write_json(folder/'report.json',value)
+            return value
+        except (ValueError,RuntimeError) as exc:
+            shutil.rmtree(folder)
+            raise HTTPException(422,'읽을 수 있는 논문 PDF를 선택해 주세요.') from exc
+        except Exception:
+            shutil.rmtree(folder)
+            raise
+
     @app.get("/api/library/books/{book_id}/pdf")
     def library_pdf(book_id:str):
         try:return FileResponse(library.pdf(book_id),media_type='application/pdf',filename=library.get(book_id)['filename'],content_disposition_type='inline')
@@ -139,9 +168,12 @@ def create_app(run_root=None, options=None):
         if path.is_file():
             value=json.loads(path.read_text())
             for book in value['books']:
-                try:current=library.get(book['id']);book.update(title=current['title'],course=current['course'])
+                try:current=library.get(book['id']);book.update(title=current['title'],course=current['course'],color=current.get('color'),color_origin=current.get('color_origin'))
                 except ValueError:pass
-            return dict(value,registered=True)
+            hint=run/'inputs/book_relevance.json';review=run/'analysis/independent_background/report.json'
+            from prepared_background import read_prepared
+            reviewed=read_prepared(run) if review.is_file() else {}
+            return dict(value,registered=True,preflight=json.loads(hint.read_text()).get('books',[]) if hint.is_file() else [],book_states=reviewed.get('book_states',[]))
         return dict(books=[],registered=False,legacy_textbook=(run/'inputs/textbook.pdf').is_file())
 
     @app.post("/api/runs/{run_id}/library",status_code=201)
@@ -214,7 +246,7 @@ def create_app(run_root=None, options=None):
 
     @app.post("/api/runs",status_code=202)
     async def upload(paper: UploadFile=File(...), textbook: UploadFile=File(None),
-                     seed_limit:int=Form(5),scope_units:int=Form(20),knowledge_provider:str=Form("extractive"),library_books:str=Form(None)):
+                     seed_limit:int=Form(5),scope_units:int=Form(20),knowledge_provider:str=Form("extractive"),library_books:str=Form(None),preflight_id:str=Form(None)):
         if not 0 <= seed_limit <= 1000 or not 1 <= scope_units <= 500:
             raise HTTPException(422,"Invalid seed/scope budget")
         if knowledge_provider not in {"extractive","llm"}: raise HTTPException(422,"Unknown learning provider")
@@ -256,6 +288,18 @@ def create_app(run_root=None, options=None):
             try:book_snapshot=await run_in_threadpool(library.compose,folder,selected_books)
             except Exception:
                 shutil.rmtree(folder);raise
+        if selected_books:
+            # The saved hint is bound to the exact uploaded paper and chosen books.
+            from book_relevance import inspect
+            hint=None
+            if preflight_id and len(preflight_id)==32 and all(c in '0123456789abcdef' for c in preflight_id):
+                path=root/'_preflight'/preflight_id/'report.json'
+                if path.is_file():
+                    saved=json.loads(path.read_text())
+                    if saved.get('paper_sha256')==digest(incoming/'paper.pdf') and set(selected_books)<={b['book_id'] for b in saved.get('books',[])}:
+                        hint=dict(saved,books=[b for b in saved['books'] if b['book_id'] in selected_books])
+            if hint is None:hint=await run_in_threadpool(inspect,library,incoming/'paper.pdf',selected_books)
+            write_json(folder/'inputs/book_relevance.json',hint)
         textbook_present=bool(textbook or selected_books)
         config = dict(settings,textbook=incoming/"textbook.pdf" if textbook_present else None,paper=incoming/"paper.pdf",
                       output_dir=folder/"analysis",seed_limit=seed_limit,scope_units=scope_units,knowledge_provider=knowledge_provider)

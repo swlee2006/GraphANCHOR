@@ -73,6 +73,22 @@ def analyze(run, stage, resume=False):
 def prepare_textbook(run,stage,resume=False):
     run=Path(run);analysis=run/"analysis"
     if (run / "inputs/textbook.pdf").is_file():
+        if (run/"inputs/textbook_sources.json").is_file():
+            from book_background import execute as independent_books
+            from learning_library import ensure_catalog
+            # Combined coordinates serve chapter navigation and explicit follow-up;
+            # initial background candidates still come from separate book indexes.
+            stage("library_catalog",lambda:ensure_catalog(run))
+            stage("independent_textbooks",lambda:independent_books(run,stage))
+            # Preserve the final PDF-grounding and narrow-locator check used by
+            # standalone uploads; independent retrieval is not semantic proof.
+            from background_explanation_precision import execute as check_precision
+            try:
+                stage("background_explanation_precision",lambda:check_precision(run))
+                (analysis/'background_explanation_precision/unavailable.json').unlink(missing_ok=True)
+            except Exception as exc:
+                atomic_json(analysis/'background_explanation_precision/unavailable.json',dict(status='failed',error_type=type(exc).__name__,policy='explanation_scope_check_incomplete'))
+            return
         from learning_library import ensure_catalog
         if (run/"inputs/textbook_sources.json").is_file():stage("library_catalog",lambda:ensure_catalog(run))
         from prepared_background import execute as prepare_background

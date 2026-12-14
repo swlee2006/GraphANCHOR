@@ -85,9 +85,9 @@ async function pollStatus(run){
     $("elapsed").textContent=formatTime((Date.now()-state.started)/1000);
     const groups=data.execution_mode==='native_whole_document'?[
       ['논문 전체 구조 확인',['fresh_pdf_structure']],['논문 전체 지식 분석',['fresh_paper_D']],
-      ['교과서 배경 지식 확인',['prepared_background','shared_textbook_and_E','initial_map_background']],['원리·과정의 설명 범위 검토',['textbook_foundations','targeted_background_repair','background_explanation_precision','document_flow']],
+      ['교과서 배경 지식 확인',['prepared_background','shared_textbook_and_E','initial_map_background','independent_textbooks','library_catalog','book_relevance']],['원리·과정의 설명 범위 검토',['textbook_foundations','targeted_background_repair','background_explanation_precision','document_flow']],
       ['논문 뒷받침 문장 확인',['paper_support']],['배경 탐색 연결',['local_question_preparation']],['읽기 지도 완료',['complete']]]:stageGroups;
-    let current=groups.findIndex(g=>g[1].includes(data.stage));if(current<0)current=0;if(data.status==="complete")current=groups.length;
+    let current=groups.findIndex(g=>g[1].includes(data.stage));if((data.stage||'').startsWith('textbook_'))current=2;if(current<0)current=0;if(data.status==="complete")current=groups.length;
     $("stages").replaceChildren();groups.forEach(([name,stages],i)=>{
       const row=el("li",undefined,i<current?"done":i===current?"active":"");row.append(el("span",i<current?"✓":String(i+1),"stage-symbol"),el("span",name));
       const times=(data.stages||[]).filter(s=>stages.includes(s.stage));if(times.length)row.append(el("span",`${times.reduce((sum,s)=>sum+s.seconds,0).toFixed(1)}s`,"stage-duration"));$("stages").append(row);

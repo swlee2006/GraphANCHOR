@@ -1,5 +1,17 @@
 "use strict";
 
+// Book identity and visibility never alter the source graph or its layout.
+window.GraphAnchorBookLayers={
+  books:new Map(),hidden:new Set(),
+  setBooks(books){this.books=new Map(books.map(b=>[b.id,b]));},
+  id(part){return part.bookId||part.source?.textbook?.id||(this.books.size===1?[...this.books.keys()][0]:'legacy');},
+  color(id){const color=this.books.get(id)?.color;return /^#[0-9a-f]{6}$/i.test(color||'')?color:'#3578ad';},
+  entries(part){return part.contributions||[{bookId:this.id(part),source:part.source,preparationId:part.preparationId}];},
+  visible(part){const contributions=this.entries(part).filter(c=>!this.hidden.has(c.bookId));if(!contributions.length)return null;return {...part,contributions,source:contributions[0].source,preparationId:contributions[0].preparationId,relatedPreparationIds:contributions.map(c=>c.preparationId).filter(Boolean)};},
+  colors(part){return [...new Set(this.entries(part).map(c=>this.color(c.bookId)))];},
+  paint(context,part,box,alpha){const colors=this.colors(part);context.save();context.clip();context.globalAlpha=alpha;const width=(box.x2-box.x1)/colors.length;colors.forEach((color,i)=>{context.fillStyle=color;context.fillRect(box.x1+i*width,box.y1,width+1,box.y2-box.y1);});context.restore();},
+};
+
 // Exact-ID, exact-source projection. Shared concepts do not transfer support.
 window.GraphAnchorReadingOverlay=(()=>{
   function project(graph,saved){
@@ -64,12 +76,13 @@ window.GraphAnchorReadingOverlay=(()=>{
     }
     // One visual location for the same exact reviewed aspect, regardless of
     // how many books cite it. All original questions remain in the inspector.
+    for(const part of parts)part.contributions=[{bookId:GraphAnchorBookLayers.id(part),source:part.source,preparationId:part.preparationId}];
     const displayParts=[],unmapped=new Map();
     for(const part of parts){
       if(part.role==='background_requirement'&&!part.conceptIds.length){
         const key=[part.claim,part.targetSpan,part.intent,part.function,[...part.types].sort().join(',')].join('|');
         const previous=unmapped.get(key);
-        if(previous){previous.relatedPreparationIds.push(...part.relatedPreparationIds);previous.partialScope=previous.partialScope||part.partialScope;continue;}
+        if(previous){previous.relatedPreparationIds.push(...part.relatedPreparationIds);previous.contributions.push(...part.contributions);previous.partialScope=previous.partialScope||part.partialScope;continue;}
         unmapped.set(key,part);
       }
       displayParts.push(part);

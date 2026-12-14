@@ -29,9 +29,13 @@ class LearningLibrary:
         if len(book_id)!=64 or any(c not in '0123456789abcdef' for c in book_id):raise ValueError('Unknown textbook')
         path=self.books/book_id/'book.json'
         if not path.is_file():raise ValueError('Unknown textbook')
-        return json.loads(path.read_text())
+        book=json.loads(path.read_text())
+        if not book.get('color') or book.get('color_policy')!='cover_hue_accessible_luminance_v2':
+            from book_palette import palette
+            book.update(palette(path.parent/'source.pdf'))
+        return book
     def list(self,include_archived=False):
-        with _LOCK:return sorted([b for p in self.books.glob('*/book.json') if (b:=json.loads(p.read_text())) and (include_archived or not b.get('archived',False))],key=lambda b:(b['added_at'],b['id']))
+        with _LOCK:return sorted([b for p in self.books.glob('*/book.json') if (b:=self.get(p.parent.name)) and (include_archived or not b.get('archived',False))],key=lambda b:(b['added_at'],b['id']))
     def pdf(self,book_id):
         self.get(book_id);return self.books/book_id/'source.pdf'
     def register(self,path,filename,title='',course=''):
@@ -48,6 +52,8 @@ class LearningLibrary:
             folder.mkdir(parents=True,exist_ok=True);shutil.copy2(path,folder/'source.pdf')
             filename=Path(filename.replace('\\','/')).name
             book=dict(id=identifier,title=(title.strip() or (detected if 0<len(detected)<140 else '') or Path(filename).stem)[:180],filename=filename,course=course.strip()[:120],pages=count,added_at=time.time())
+            from book_palette import palette
+            book.update(palette(folder/'source.pdf'))
             atomic_json(folder/'book.json',book)
             return book
     def update(self,book_id,title,course,archived=None):
@@ -95,7 +101,7 @@ def source_book(run,page):
         if book['offset']<page<=book['offset']+book['pages']:
             try:current=LearningLibrary(Path(run).parent).get(book['id'])
             except ValueError:current=book
-            return dict(id=book['id'],title=current['title'],course=current['course'],page=page-book['offset'],pages=book['pages'],offset=book['offset'])
+            return dict(id=book['id'],title=current['title'],course=current['course'],page=page-book['offset'],pages=book['pages'],offset=book['offset'],color=current.get('color',book.get('color','#3578ad')))
     return None
 
 

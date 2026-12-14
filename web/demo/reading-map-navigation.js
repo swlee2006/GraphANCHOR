@@ -3,7 +3,7 @@
 // Retired presentation bookmarks now open the normal reading workspace.
 document.body.classList.remove('reading-presentation');
 const normalReadingURL=new URL(location.href);if(normalReadingURL.searchParams.has('presentation')){normalReadingURL.searchParams.delete('presentation');history.replaceState(null,'',normalReadingURL);}
-const readingCaption=el('p','파란색은 확인된 배경 설명의 위치이며, 면적은 준비도 점수가 아닙니다. 같은 개념을 공유하는 문장 영역은 서로 겹칩니다.','reading-map-caption');eventBody.after(readingCaption);
+const readingCaption=el('p','교재별 색은 확인된 배경 설명의 위치이며, 면적은 준비도 점수가 아닙니다. 같은 개념을 공유하는 문장 영역은 서로 겹칩니다.','reading-map-caption');eventBody.after(readingCaption);
 
 // Semantic zoom changes text only; the shared graph keeps its node identities and positions.
 function readingMapDetailsVisible(cy){
@@ -39,7 +39,7 @@ function installReadingNavigation(cy){
     for(const r of regions){const selected=r.claim.event_id===eventUI.focusClaim;ctx.beginPath();r.points.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p.x*scale+ox,p.y*scale+oy));ctx.closePath();ctx.fillStyle=selected?'#ebbac3':'#f3dce0';ctx.strokeStyle=selected?'#a75469':'#cb9aa5';ctx.lineWidth=selected?1.4:.7;ctx.fill();ctx.stroke();}
     if(readingSupport.overlay)for(const part of readingSupport.projection?.parts||[]){
       const nodes=part.conceptIds.length?cy.nodes().filter(n=>part.conceptIds.includes(n.id())):cy.getElementById(part.slotId);if(!nodes.length)continue;
-      const b=nodes.boundingBox({includeLabels:false});ctx.fillStyle='#669fca';ctx.beginPath();ctx.ellipse(((b.x1+b.x2)/2)*scale+ox,((b.y1+b.y2)/2)*scale+oy,Math.max(1.5,b.w*scale/2),Math.max(1.5,b.h*scale/2),0,0,Math.PI*2);ctx.fill();
+      const b=nodes.boundingBox({includeLabels:false});const cx=((b.x1+b.x2)/2)*scale+ox,centerY=((b.y1+b.y2)/2)*scale+oy,rx=Math.max(1.5,b.w*scale/2),ry=Math.max(1.5,b.h*scale/2);ctx.beginPath();ctx.ellipse(cx,centerY,rx,ry,0,0,Math.PI*2);GraphAnchorBookLayers.paint(ctx,part,{x1:cx-rx,y1:centerY-ry,x2:cx+rx,y2:centerY+ry},.8);
     }
     const vx=Math.max(0,extent.x1*scale+ox),vy=Math.max(0,extent.y1*scale+oy),vr=Math.min(width,extent.x2*scale+ox),vb=Math.min(height,extent.y2*scale+oy);
     ctx.fillStyle='rgba(41,105,82,.08)';ctx.strokeStyle='#276950';ctx.lineWidth=1.8;ctx.fillRect(vx,vy,Math.max(0,vr-vx),Math.max(0,vb-vy));ctx.strokeRect(vx,vy,Math.max(0,vr-vx),Math.max(0,vb-vy));
@@ -147,7 +147,7 @@ function mountSharedReadingComparison(){
   for(const p of sourceSummary.querySelectorAll(':scope > p'))p.hidden=true;
   for(const d of sourceSummary.querySelectorAll(':scope > details:not(#comparison-foundation-sources)'))d.hidden=true;
   scopeLabel.hidden=true;
-  legend.querySelector('.legend-lines').replaceChildren(el('span','파랑 · 확인된 교과서 설명'),el('span','초록 화살표 · 논문 문장 사이 관계'));
+  legend.querySelector('.legend-lines').replaceChildren(el('span','교재색 · 확인된 설명'),el('span','초록 화살표 · 논문 문장 사이 관계'));
   sourceNotice.textContent='오른쪽에서 논문 내용을 선택하면 왼쪽에서 교과서 근거와 목차 위치를 확인합니다.';
   const host=$('focus-paper'),pane=host.parentElement;pane.querySelector('h2').textContent='논문 읽기 지도';
   pane.querySelector('header button').onclick=()=>{clearConceptFocus();fitReadingRegions(eventUI.result.claims);eventUI.paintClaimAreas?.();renderComparisonReadingSources();};
@@ -156,7 +156,7 @@ function mountSharedReadingComparison(){
   if(!tools){tools=el('div',undefined,'comparison-reading-tools');const overlay=el('input');overlay.type='checkbox';overlay.id='comparison-paper-overlay';const option=el('label',undefined,'reading-display-option');option.append(overlay,el('span','교과서 설명 겹쳐 보기'));overlay.onchange=()=>{if(overlay.checked!==readingSupport.overlay)supportOverlay.click();eventUI.cy?.scratch('updateReadingNavigation')?.();};
     const back=el('button','읽기 지도로 돌아가기','secondary');back.onclick=returnToSharedReading;tools.append(option,back);host.before(tools);}
   tools.querySelector('#comparison-paper-overlay').checked=readingSupport.overlay;
-  $('graph-counts').textContent='읽기 지도와 동일한 논문 그래프';$('view-status').textContent='파랑은 확인된 설명 범위를 나타냅니다.';document.querySelector('.focus-caution').textContent='문장 사이 관계는 검토된 설명·뒷받침 관계이며 학습 순서 판정은 아닙니다.';
+  $('graph-counts').textContent='읽기 지도와 동일한 논문 그래프';$('view-status').textContent='교재별 색은 확인된 설명 범위를 나타냅니다.';document.querySelector('.focus-caution').textContent='문장 사이 관계는 검토된 설명·뒷받침 관계이며 학습 순서 판정은 아닙니다.';
   state.cy=eventUI.cy;eventUI.cy.resize();
   const location=sharedReadingComparison.sourceLocation;if(location?.run===state.run&&location.claim===eventUI.focusClaim){textbookMapUI.chapter=location.chapter;textbookMapUI.section=location.section;redrawTextbookMap();}
   const selected=eventUI.result.claims.find(c=>c.event_id===eventUI.focusClaim);fitReadingRegions(selected?[selected]:eventUI.result.claims);eventUI.paintClaimAreas?.();eventUI.cy.scratch('updateReadingNavigation')?.();

@@ -418,5 +418,37 @@
       "Text-answer superiority, individual mastery, difficulty scores and learning benefit remain unverified."
     ],
     "participants": 0
+  },
+  "independent_book_followup_20261214": {
+    "paper": "Jinek et al. (2012), Cas9",
+    "fixed_paper_core_sentences": 8,
+    "shared_paper_questions": 15,
+    "book_conditions": [
+      "Campbell Biology 12e",
+      "OpenStax Medical-Surgical Nursing",
+      "OpenStax College Physics 2e"
+    ],
+    "single_vs_three_biology_candidate_packets_identical": true,
+    "three_book_final_accepted": {
+      "biology": 2,
+      "clinical_nursing": 0,
+      "physics": 0
+    },
+    "biology_only_final_accepted": 1,
+    "counts_are": "question-book review outcomes, never readiness/coverage percentages",
+    "browser": {
+      "toggle_preserves_core_positions": true,
+      "comparison_preserves_core_positions": true,
+      "source_pdf_highlights": 4,
+      "mobile_horizontal_overflow": false,
+      "javascript_errors": 0
+    },
+    "limitations": [
+      "No student participants or expert gold",
+      "Clinical mutation passage retrieved but not adopted",
+      "Repeated model review differs despite identical candidate inputs",
+      "Multi-book same-question colors verified with isolated test fixtures; no accepted real two-book complementarity in this follow-up",
+      "Paper extraction and search indexes reused; timings are not first-upload latency"
+    ]
   }
 }

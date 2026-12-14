@@ -4,7 +4,7 @@ const displayOptions=el('fieldset',undefined,'reading-display-options');
 const displayLegend=el('legend','지도 표시','visually-hidden');displayOptions.append(displayLegend,supportToggle,paperRelationsOption);
 eventFit.remove();eventControls.prepend(displayOptions);eventControls.append(supportBack);
 supportHint.remove();supportScope.append(eventStatus);
-readingCaption.textContent='파랑은 교재가 설명하는 위치입니다. 면적은 준비도 점수가 아닙니다.';
+readingCaption.textContent='교재별 색은 설명이 확인된 위치입니다. 면적은 준비도 점수가 아닙니다.';
 const compareNavigation=modes.querySelector('[data-focus-view="compare"]');if(compareNavigation)compareNavigation.textContent='교재와 비교';modes.prepend(eventTab);
 const shelfHero=document.querySelector('.shelf-heading h1');if(shelfHero)shelfHero.textContent='내가 배운 교재';
 const shelfDescription=document.querySelector('.shelf-heading p');if(shelfDescription)shelfDescription.textContent='책장에 교재를 놓아두고, 논문을 읽다가 필요한 부분을 다시 펼쳐보세요.';

@@ -547,7 +547,7 @@ function installClaimHighlights(cy,value){
         const labels={definition:'정의',property:'속성',mechanism:'작동 원리',procedure:'절차',observation:'관찰',comparison:'비교',model_principle:'원리',recommendation:'제안'};
         const displayParts=[],patches=new Map();
         for(const original of readingSupport.projection.parts){
-          if(original.conceptIds?.length&&!original.whole){const key=original.claim+'|'+[...original.conceptIds].sort().join(',');const previous=patches.get(key);if(previous){previous.types=[...new Set([...previous.types,...original.types])];previous.relatedPreparationIds.push(original.preparationId);previous.partialScope=previous.partialScope||original.partialScope;continue;}const part={...original,types:[...original.types],relatedPreparationIds:[original.preparationId]};patches.set(key,part);displayParts.push(part);}else displayParts.push(original);
+          if(original.conceptIds?.length&&!original.whole){const key=original.claim+'|'+[...original.conceptIds].sort().join(',');const previous=patches.get(key);if(previous){previous.types=[...new Set([...previous.types,...original.types])];previous.relatedPreparationIds.push(...(original.relatedPreparationIds||[original.preparationId]));previous.contributions.push(...GraphAnchorBookLayers.entries(original));previous.partialScope=previous.partialScope||original.partialScope;continue;}const part={...original,types:[...original.types],contributions:[...GraphAnchorBookLayers.entries(original)],relatedPreparationIds:[...(original.relatedPreparationIds||[original.preparationId])]};patches.set(key,part);displayParts.push(part);}else displayParts.push(original);
         }
         for(const part of displayParts){
           if(eventUI.focusClaim&&part.claim!==eventUI.focusClaim)continue;
@@ -564,7 +564,7 @@ function installClaimHighlights(cy,value){
             // A participant patch surrounds its own node/label, never its predicate.
             GraphAnchorReadingOverlay.outline(context,GraphAnchorReadingOverlay.hull(nodes.map(n=>{
               const q=n.renderedBoundingBox({includeLabels:showDetails});return [{x:q.x1-padding,y:q.y1-padding},{x:q.x2+padding,y:q.y1-padding},{x:q.x2+padding,y:q.y2+padding},{x:q.x1-padding,y:q.y2+padding}];}).flat()));
-            context.fillStyle=part.partialScope?'rgba(42,125,190,.20)':'rgba(42,125,190,.32)';context.strokeStyle='rgba(42,125,190,.9)';context.lineWidth=1.3;context.fill();context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
+            GraphAnchorBookLayers.paint(context,part,box,part.partialScope ? .24 : .36);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=1.3;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
           }else{
             const n=cy.getElementById(part.slotId);if(!n.length)continue;
             const center=n.renderedPosition(),focused=!eventUI.focusClaim||part.claim===eventUI.focusClaim;
@@ -573,7 +573,7 @@ function installClaimHighlights(cy,value){
             const x=center.x-width/2,y=center.y-height/2;
             const anchor=cy.getElementById(part.event);const a=anchor.length?anchor.renderedPosition():center;
             if(detailed){context.beginPath();context.moveTo(a.x,a.y);context.lineTo(center.x,center.y);context.strokeStyle='rgba(51,122,169,.6)';context.lineWidth=1;context.setLineDash([4,4]);context.stroke();context.setLineDash([]);}
-            context.beginPath();context.roundRect(x,y,width,height,detailed?8:4);context.fillStyle=detailed?(focused?'#e2f0fa':'#edf3f6'):(part.partialScope?'rgba(42,125,190,.20)':'rgba(42,125,190,.32)');context.fill();context.strokeStyle=focused?'#4385b3':'#a3bbc9';context.lineWidth=1.2;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
+            context.beginPath();context.roundRect(x,y,width,height,detailed?8:4);GraphAnchorBookLayers.paint(context,part,{x1:x,y1:y,x2:x+width,y2:y+height},detailed ? .13 : .35);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=1.2;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
             if(detailed&&x>=0&&x+width<=w&&y>=0&&y+height<=h){
               const topic=part.text||'교재 배경';context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.textAlign='center';context.fillStyle='#235e89';
               const words=topic.split(/\s+/);let lines=[''];for(const word of words){let last=lines.at(-1);if(context.measureText((last+' '+word).trim()).width>width-14&&last)lines.push(word);else lines[lines.length-1]=(last+' '+word).trim();}
@@ -591,7 +591,7 @@ function installClaimHighlights(cy,value){
           const width=context.measureText(title).width+12;
           const x=box.x1,y=box.y1-22;
           if(!showDetails||x<4||y<4||x+width>w-4||y+21>h-4)continue;
-          context.fillStyle='#e2eff9';context.strokeStyle='#77a6c9';context.lineWidth=1;context.beginPath();context.roundRect(x,y,width,21,7);context.fill();context.stroke();
+          context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=1;context.beginPath();context.roundRect(x,y,width,21,7);GraphAnchorBookLayers.paint(context,part,{x1:x,y1:y,x2:x+width,y2:y+21},.15);context.stroke();
           context.fillStyle='#235e89';context.fillText(title,x+6,y+14);
           eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:x,y1:y,x2:x+width,y2:y+21},filled:nodes.length>0});
         }

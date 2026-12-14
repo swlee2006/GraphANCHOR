@@ -452,7 +452,21 @@ def reviewed_interpretations(run,report):
 
 
 def read_prepared(run,include_enrichment=True,include_precision=True,include_reuse=True):
-    run=Path(run);path=run/'analysis/prepared_background/report.json'
+    run=Path(run)
+    if (run/'analysis/independent_background/report.json').is_file():
+        from book_background import read
+        value=read(run)
+        if value and include_precision:
+            from background_explanation_precision import apply as precision
+            from reading_foundations import counts
+            value['requirements']=precision(run,value['requirements'])
+            if not (run/'analysis/background_explanation_precision/report.json').is_file():
+                value['requirements']=[dict(r,status='needs_review',source=None,sources=[],scope_validation_pending=True,limitation='최종 원문·설명 범위 검토가 완료되지 않아 표시를 보류합니다.') if r['status'] in {'confirmed','partial'} else r for r in value['requirements']]
+            value['counts']=counts(value['requirements'])
+            for book in value.get('book_states',[]):
+                if book['status']=='reviewed':book['counts']=counts([r for r in value['requirements'] if r.get('book_id')==book['book_id']])
+        return value
+    path=run/'analysis/prepared_background/report.json'
     if not path.is_file():return {}
     value=json.loads(path.read_text());targets,units=initial_targets(run)
     if value.get('version')!=VERSION or value.get('prompt_key')!=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]) or value.get('source_key')!=fingerprint(value.get('targets',[])) or not saved_targets_match(value.get('targets',[]),targets,units) or value.get('textbook_sha256')!=digest(run/'inputs/textbook.pdf'):return {}
