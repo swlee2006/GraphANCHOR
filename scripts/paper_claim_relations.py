@@ -113,12 +113,26 @@ def read_report(run,require_final=True):
     report=json.loads(path.read_text());targets,pairs=plan(run)
     if require_final and report.get('final_key')!=FINAL_KEY:return {}
     if report.get('prompt_key')!=PROMPT_KEY or report.get('source_key')!=fingerprint(targets):return {}
-    return report
+    return reviewed_directions(run,report)
+
+
+def reviewed_directions(run,report):
+    """Explicit source-bound review only; roles never automatically reverse arrows."""
+    path=Path(run)/'analysis/paper_claim_relations/editorial_reviews.json'
+    if not path.is_file():return report
+    edits={r.get('evidence_key'):r for r in json.loads(path.read_text()).get('reviews',[])}
+    rows=[]
+    for original in report.get('relations',[]):
+        row=dict(original);edit=edits.get(fingerprint(original),{})
+        if row.get('type') not in {'none','contrasts','same_claim'} and edit.get('direction') in {'left_to_right','right_to_left'} and isinstance(edit.get('reason'),str) and 8<=len(edit['reason'])<=500:
+            row.update(direction=edit['direction'],explanation=edit['reason'],editorial_review=dict(evidence_key=fingerprint(original),original_direction=original['direction'],reason=edit['reason']))
+        rows.append(row)
+    return dict(report,relations=rows)
 
 
 def execute(run):
     from reading_foundations import safe_call
-    run=Path(run);saved=read_report(run,require_final=False)
+    run=Path(run);saved=read_report(run,require_final=False) if __import__('execution_protocol').cache_allowed(run) else {}
     if saved and saved.get('final_key')==FINAL_KEY:return dict(requests=0,cached=True,counts=saved['counts'])
     targets,pairs=plan(run)
     if not pairs:return dict(requests=0,status='insufficient_selected_sentences')

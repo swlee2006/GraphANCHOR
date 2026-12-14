@@ -3,13 +3,14 @@
 // Reviewed textbook support lives in the existing proposition map and inspector.
 const readingSupport={run:null,value:null,request:0,overlay:true,projection:null,error:null};
 const readinessLabels={covered:'설명 확인',partial:'일부 설명',unconfirmed:'검토 후보로 설명 미확인',pending:'미검토',failed:'분석 실패·보류'};
-const supportOverlay=el('button','교과서 설명 겹쳐 보기','secondary');supportOverlay.id='reading-support-overlay';supportOverlay.type='button';supportOverlay.setAttribute('aria-pressed','true');
-const supportBack=el('button','핵심 문장 전체 보기','secondary');supportBack.type='button';supportBack.id='reading-support-overview';
-for(const [button,name] of [[supportOverlay,'layers'],[supportBack,'scan']]){const icon=el('i');icon.dataset.lucide=name;button.prepend(icon);}
+const supportOverlay=el('input');supportOverlay.id='reading-support-overlay';supportOverlay.type='checkbox';supportOverlay.checked=true;
+const supportToggle=el('label',undefined,'reading-display-option');supportToggle.append(supportOverlay,el('span','교과서 설명 겹쳐 보기'));
+const supportBack=el('button',undefined,'icon-button');supportBack.type='button';supportBack.id='reading-support-overview';supportBack.title='전체 지도에 맞추기';supportBack.setAttribute('aria-label','전체 지도에 맞추기');
+const supportFitIcon=el('i');supportFitIcon.dataset.lucide='scan';supportBack.append(supportFitIcon);
 supportBack.onclick=async()=>{if(eventUI.target){eventUI.target='';eventUI.pendingTarget=null;await loadEvents();}clearConceptFocus();fitConceptMap();};
-supportOverlay.onclick=()=>{readingSupport.overlay=!readingSupport.overlay;supportOverlay.setAttribute('aria-pressed',String(readingSupport.overlay));applyReadingSupport();eventUI.paintClaimAreas?.();};
+supportOverlay.onchange=()=>{readingSupport.overlay=supportOverlay.checked;const comparison=document.getElementById('comparison-paper-overlay');if(comparison)comparison.checked=readingSupport.overlay;applyReadingSupport();eventUI.paintClaimAreas?.();};
 claimAreaToggle.lastChild.textContent='핵심 문장 영역';
-eventControls.prepend(supportOverlay,supportBack);
+eventControls.prepend(supportToggle,supportBack);
 const supportHint=el('p','문장에 마우스를 올려 지도에서 위치를 찾고, 클릭해 교과서가 설명하는 구절과 남은 부분을 살펴보세요.','reading-support-hint');eventControls.after(supportHint);
 function readingFigureButton(figure){
   const button=readingPdfButton(figure.source);
@@ -34,7 +35,7 @@ function applyReadingSupport(){
   if(changed){
     existing.remove();
     cy.add(slots.map(p=>({data:{id:p.slotId,kind:'support-space',support_claim:p.claim},position:{...cy.getElementById(p.event).position()}})));
-    cy.style().selector('node[kind="support-space"]').style({width:90,height:90,label:'',opacity:0,events:'no','overlay-opacity':0}).update();
+    cy.style().selector('node[kind="support-space"]').style({width:190,height:76,label:'',opacity:0,events:'no','overlay-opacity':0}).update();
     arrangeReadingSources(cy,value);fitConceptMap();
   }
 
@@ -48,13 +49,13 @@ function applyReadingSupport(){
   }
   if(!cy.scratch('textbookSupportStyles')){
     cy.scratch('textbookSupportStyles',true);
-    cy.style().selector('node.paper-content-node').style({'background-color':'#d78392'})
+    cy.style().selector('node.paper-content-node').style({'background-color':'#939b98'})
       .selector('edge.textbook-explained').style({'line-color':'#2f80bd','target-arrow-color':'#2f80bd',width:3.1})
       .selector('node.textbook-supported-facet').style({'background-color':'#b0d3ee','border-color':'#4287b9','border-width':2,'border-style':'dashed'})
       .selector('node.textbook-explained-node').style({'background-color':'#5d9fcd','border-color':'#2f80bd','border-width':2}).update();
   }
   eventLegend.replaceChildren();
-  for(const [color,label] of [['#d99a99','논문의 핵심 문장'],['#5d9fcd','교과서의 설명 기여 · 문장 전체의 설명을 뜻하지 않음']]){
+  for(const [color,label] of [['#939b98','논문의 개념 · 붉은 영역은 핵심 문장'],['#5d9fcd','교과서의 설명 기여 · 문장 전체의 설명을 뜻하지 않음']]){
     const span=el('span'),mark=el('b');mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
   }
   eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · 파란 구역에서 교과서가 설명하는 배경을 확인하세요.'+(projection.pending?' 아직 배경 검토가 끝나지 않은 문장 '+projection.pending+'개가 있습니다.':'');
@@ -104,11 +105,16 @@ function fitReadingRegions(claims,extraIds=[]){
     const all=graphValue.claims.flatMap(c=>GraphAnchorReadingOverlay.region(readingEventGroup(cy,c.member_event_ids).nodes().map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),28));
     return all.length?{x1:Math.min(...all.map(p=>p.x)),x2:Math.max(...all.map(p=>p.x)),y1:Math.min(...all.map(p=>p.y)),y2:Math.max(...all.map(p=>p.y))}:null;
   });
-  const points=claims.flatMap(c=>GraphAnchorReadingOverlay.region(readingEventGroup(cy,c.member_event_ids).nodes().map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),28));
+  // A selected sentence fits its actual contents, not the ellipse's decorative margin.
+  // This keeps keywords legible while the minimap retains the surrounding paper.
+  const points=claims.flatMap(c=>{const nodes=readingEventGroup(cy,c.member_event_ids).nodes();if(claims.length===1&&eventUI.focusClaim){const b=nodes.boundingBox({includeLabels:true});return [{x:b.x1,y:b.y1},{x:b.x2,y:b.y2}];}return GraphAnchorReadingOverlay.region(nodes.map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),28);});
   if(extraIds.length){const b=readingEventGroup(cy,extraIds).nodes().boundingBox({includeLabels:true});points.push({x:b.x1-28,y:b.y1-28},{x:b.x2+28,y:b.y2+28});}
   if(!points.length)return;
   const x1=Math.min(...points.map(p=>p.x)),x2=Math.max(...points.map(p=>p.x)),y1=Math.min(...points.map(p=>p.y)),y2=Math.max(...points.map(p=>p.y));
-  const padding=innerWidth<=650?16:30,zoom=Math.min(1.4,(cy.width()-padding*2)/Math.max(1,x2-x1),(cy.height()-padding*2)/Math.max(1,y2-y1));
+  const padding=innerWidth<=650?24:48,zoom=Math.min(1.4,(cy.width()-padding*2)/Math.max(1,x2-x1),(cy.height()-padding*2)/Math.max(1,y2-y1));
+  // A tall reading map can need a smaller overview than the generic graph limit.
+  // Set the bound before computing pan so Cytoscape does not clamp only the zoom.
+  cy.minZoom(Math.min(cy.minZoom(),zoom));
   cy.viewport({zoom,pan:{x:cy.width()/2-(x1+x2)*zoom/2,y:cy.height()/2-(y1+y2)*zoom/2}});
   if(!eventUI.focusClaim&&claims.length===graphValue.claims.length)cy.scratch('readingOverviewZoom',cy.zoom());
 }
@@ -241,12 +247,13 @@ function compactSourceEvidence(source,index,multiple){
   const leaf=headings.at(-1),shortPath=leaf&&/^\d+\.\d+/.test(leaf)?leaf:headings.slice(-2).join(' → ')||path;
   const reference=el('small',(multiple?'근거 '+(source.evidence_group||index+1)+' · ':'')+shortPath+' · PDF '+(source.pdf_page||'?')+'쪽');reference.title=path;location.append(reference);
   const button=readingPdfButton({...source,event_ids:[]});button.title=(source.source==='paper'?'논문':'교과서')+' 원문 하이라이트 보기';button.setAttribute('aria-label',button.title);button.classList.add('readiness-highlight');location.append(button);
+  if(source.textbook){const book=el('button',source.textbook.title+' · 다시 펼치기','library-evidence-link');book.type='button';book.dataset.bookId=source.textbook.id;book.onclick=()=>button.click();block.append(book);reference.textContent=(multiple?'근거 '+(source.evidence_group||index+1)+' · ':'')+shortPath+' · PDF '+source.textbook.page+'쪽';}
   block.append(el('blockquote',source.quote),location);return block;
 }
 function renderReadinessUnit(unit){
   const card=el('article',undefined,'readiness-knowledge');card.dataset.status=unit.coverage.status;card.dataset.knowledgeId=unit.id;
   const nav=el('div',undefined,'readiness-detail-actions');
-  const compareButton=el('button','Base/Paper 비교','secondary');compareButton.type='button';compareButton.id='reading-evidence-compare';compareButton.title='선택한 논문 핵심 문장의 기존 분석 범위로 비교';
+  const compareButton=el('button','교재와 비교','secondary');compareButton.type='button';compareButton.id='reading-evidence-compare';compareButton.title='선택한 논문 핵심 문장의 기존 분석 범위로 비교';
   compareButton.onclick=()=>{rememberReadingPlace(unit);readingCompare.click();};
   const original=el('button','원문 문장에서 보기','secondary');original.type='button';original.id='reading-evidence-propositions';original.onclick=()=>openReadingOriginal(unit);
   nav.append(compareButton,original);card.append(nav);
@@ -285,7 +292,11 @@ function renderReadinessUnit(unit){
     if(supported){
       item.dataset.confirmed='true';item.dataset.explanationScope=r.status;
       if(r.status==='partial')item.append(el('small','일부 답변 확인','readiness-scope-label'));
-      const sources=r.sources||[r.source];for(const [i,source] of sources.entries())item.append(compactSourceEvidence(source,i,sources.length>1));
+      const sources=r.sources?.length?r.sources:[r.source];item.append(compactSourceEvidence(sources[0],0,sources.length>1));
+      if(sources.length>1){
+        const additional=el('details',undefined,'readiness-more-sources');additional.append(el('summary','함께 읽을 교과서 근거 '+(sources.length-1)+'곳'));
+        for(const [i,source] of sources.slice(1).entries())additional.append(compactSourceEvidence(source,i+1,true));item.append(additional);
+      }
     }else item.append(el('small','아직 확인된 교과서 근거가 없습니다.','readiness-scope-label'));
     const more=el('details',undefined,'readiness-additional');more.append(el('summary','추가 정보'));
     if(r.sources?.length>1)more.append(el('small','여러 교과서 구절을 함께 읽어 구성한 비교입니다.'));

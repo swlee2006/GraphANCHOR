@@ -27,7 +27,7 @@ def apply(run,stage,entries):
         from evidence_scope import scope_issue
         scope_problem=scope_issue(row)
         if scope_problem:
-            row.update(status='needs_review',source=None,sources=[],limitation=scope_problem)
+            row.update(status='needs_review',source=None,sources=[],limitation=scope_problem,not_for_preparation=True)
             row['scope_review_issue']=scope_problem
         if edit and isinstance(edit.get('reason'),str) and len(edit['reason'])>=8:
             # Quotes, target spans, source IDs/pages, and question intent cannot be edited.

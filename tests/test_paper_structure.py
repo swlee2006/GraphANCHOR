@@ -11,33 +11,13 @@ from topdown_paragraphs import choose,orientation
 from proposition_highlights import rank_highlights
 
 class StructureFlowTests(unittest.TestCase):
-    def test_reviewed_merges_preserve_all_original_block_text_and_metadata_is_not_a_heading(self):
+    def test_document_identity_cannot_trigger_hand_authored_structure_changes(self):
         import paper_structure
-        from run_demo_pipeline import extract_blocks
-        with tempfile.TemporaryDirectory() as folder:
-            pdf=Path(folder)/'source.pdf'
-            with fitz.open() as doc:
-                page=doc.new_page()
-                page.insert_text((40,40),'Known Source Title',fontsize=18)
-                page.insert_text((40,90),'We conducted a randomized controlled',fontsize=11)
-                page.insert_text((40,125),'trial with a delayed memory test and carefully preserved experimental conditions.',fontsize=11)
-                page.insert_text((40,170),'PUBLISHER HEADER',fontsize=18)
-                doc.save(pdf)
-            blocks=extract_blocks(pdf)[0]
-            a=next(b for b in blocks if b['text'].startswith('We conducted'))
-            b=next(b for b in blocks if b['text'].startswith('trial with'))
-            header=next(b for b in blocks if b['text']=='PUBLISHER HEADER')
-            overrides=Path(folder)/'overrides.json'
-            overrides.write_text(json.dumps({hashlib.sha256(pdf.read_bytes()).hexdigest():dict(title='Known Source Title',paragraph_merges=[[a['unit_id'],b['unit_id']]],unit_roles={header['unit_id']:'metadata'})}))
-            with patch.object(paper_structure,'OVERRIDES',overrides):result=paper_structure.structure_paper(pdf,blocks)
-            merged=next(b for b in result['paragraphs'] if b['unit_id']==a['unit_id'])
-            self.assertEqual(merged['text'],a['text']+' '+b['text'])
-            self.assertEqual(merged['source_unit_ids'],[a['unit_id'],b['unit_id']])
-            self.assertNotIn(b['unit_id'],{b['unit_id'] for b in result['paragraphs']})
-            self.assertNotIn('PUBLISHER HEADER',[h['title'] for h in result['headings']])
+        self.assertFalse(hasattr(paper_structure,"OVERRIDES"))
+        self.assertNotIn("paper_structure_overrides",Path(paper_structure.__file__).read_text())
 
     def test_unlabelled_smaller_type_wide_abstract_and_roman_headings(self):
-        from run_demo_pipeline import extract_blocks
+        from pdf_blocks import extract_blocks
         from paper_structure import structure_paper
         with tempfile.TemporaryDirectory() as folder:
             pdf=Path(folder)/"paper.pdf"

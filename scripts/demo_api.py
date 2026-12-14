@@ -11,13 +11,13 @@ import uuid
 from pathlib import Path
 
 from kg_bundle import FILES, concept_detail, digest, select_view, storage_schema, validate_bundle, write_json
-from run_demo_pipeline import ROOT, add_run_arguments, pipeline
+from demo_runtime import ROOT, add_run_arguments, pipeline
 from learning_layers import (TABLES as LEARNING_FILES, build_layers, learning_summary, objective_detail)
 
 
 def create_app(run_root=None, options=None):
     from fastapi import FastAPI, HTTPException, UploadFile, File, Form
-    from fastapi.responses import FileResponse, HTMLResponse, Response
+    from fastapi.responses import FileResponse, HTMLResponse, Response, RedirectResponse
     from fastapi.staticfiles import StaticFiles
     from starlette.concurrency import run_in_threadpool
     # FastAPI resolves annotations in module globals.
@@ -34,6 +34,8 @@ def create_app(run_root=None, options=None):
     from priority_work import PriorityWorkPool,scope_steps
     pool = PriorityWorkPool()
     states, learning_states, proposition_states, semantic_states, event_states, relation_states, lock = {}, {}, {}, {}, {}, {}, threading.Lock()
+    from learning_library import LearningLibrary,describe_sources,source_book
+    library=LearningLibrary(root)
     reading_states={}
     readiness_states={}
     question_slot=threading.Semaphore(1)
@@ -48,7 +50,7 @@ def create_app(run_root=None, options=None):
 
     @app.get("/", include_in_schema=False)
     def frontend_page():
-        return FileResponse(frontend/"index.html")
+        return RedirectResponse("/kg")
 
     @app.get("/kg", include_in_schema=False, response_class=HTMLResponse)
     def focused_frontend_page():
@@ -74,6 +76,8 @@ def create_app(run_root=None, options=None):
                             '<script defer src="/assets/reading-scope.js"></script>\n</head>')
         page=page.replace('</head>','<link rel="stylesheet" href="/assets/reading-workspace.css">\n<script defer src="/assets/reading-workspace.js"></script>\n<script defer src="/assets/reading-interactions.js"></script>\n<link rel="stylesheet" href="/assets/textbook-map.css">\n<script defer src="/assets/textbook-map.js"></script>\n</head>')
         page=page.replace('</head>','<link rel="stylesheet" href="/assets/paper-readiness.css">\n<script defer src="/assets/paper-readiness-map.js"></script>\n<script defer src="/assets/paper-readiness.js"></script>\n<script defer src="/assets/paper-relations.js"></script>\n<script defer src="/assets/reading-map-navigation.js"></script>\n</head>')
+        page=page.replace('</head>','<link rel="stylesheet" href="/assets/learning-library.css">\n<script defer src="/assets/learning-library.js"></script>\n</head>')
+        page=page.replace('</head>','<link rel="stylesheet" href="/assets/reading-polish.css">\n<script defer src="/assets/reading-polish.js"></script>\n</head>')
         return HTMLResponse(page.replace("<body>", '<body class="kg-focus">'))
 
     @app.get("/api/runs")
@@ -90,6 +94,90 @@ def create_app(run_root=None, options=None):
             except (ValueError, KeyError, OSError, HTTPException):
                 continue
         return dict(runs=sorted(result,key=lambda r:r["created_at"],reverse=True))
+
+    @app.get("/api/library/books")
+    def library_list(include_archived:bool=False):return dict(books=library.list(include_archived))
+
+    @app.post("/api/library/books",status_code=201)
+    async def library_register(pdf:UploadFile=File(...),title:str=Form(""),course:str=Form("")):
+        if not pdf.filename or Path(pdf.filename).suffix.lower()!=".pdf":raise HTTPException(422,"PDF 교재를 선택해 주세요.")
+        library.root.mkdir(parents=True,exist_ok=True)
+        temporary=library.root/("upload_"+uuid.uuid4().hex+".pdf")
+        try:
+            size=0
+            with temporary.open('wb') as handle:
+                while chunk:=await pdf.read(1024*1024):
+                    size+=len(chunk)
+                    if size>256*1024*1024:raise HTTPException(413,"PDF exceeds 256 MiB")
+                    handle.write(chunk)
+            try:return await run_in_threadpool(library.register,temporary,pdf.filename,title,course)
+            except (ValueError,RuntimeError) as exc:raise HTTPException(422,"읽을 수 있는 PDF 교재를 선택해 주세요.") from exc
+        finally:temporary.unlink(missing_ok=True)
+
+    @app.post("/api/library/books/{book_id}")
+    async def library_update(book_id:str,title:str=Form(...),course:str=Form(""),archived:bool=Form(None)):
+        try:return library.update(book_id,title,course,archived)
+        except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+
+    @app.get("/api/library/books/{book_id}/pdf")
+    def library_pdf(book_id:str):
+        try:return FileResponse(library.pdf(book_id),media_type='application/pdf',filename=library.get(book_id)['filename'],content_disposition_type='inline')
+        except ValueError as exc:raise HTTPException(404,"Unknown textbook") from exc
+
+    @app.get("/api/library/books/{book_id}/cover")
+    def library_cover(book_id:str):
+        try:path=library.pdf(book_id)
+        except ValueError as exc:raise HTTPException(404,"Unknown textbook") from exc
+        import fitz
+        with fitz.open(path) as document:
+            image=document[0].get_pixmap(matrix=fitz.Matrix(.4,.4),alpha=False).tobytes('png')
+        return Response(image,media_type='image/png',headers={'Cache-Control':'private, max-age=86400'})
+
+    @app.get("/api/runs/{run_id}/library")
+    def run_library(run_id:str):
+        run=job_folder(run_id);path=run/'inputs/textbook_sources.json'
+        if path.is_file():
+            value=json.loads(path.read_text())
+            for book in value['books']:
+                try:current=library.get(book['id']);book.update(title=current['title'],course=current['course'])
+                except ValueError:pass
+            return dict(value,registered=True)
+        return dict(books=[],registered=False,legacy_textbook=(run/'inputs/textbook.pdf').is_file())
+
+    @app.post("/api/runs/{run_id}/library",status_code=201)
+    def import_run_book(run_id:str):
+        run=job_folder(run_id);pdf=run/'inputs/textbook.pdf';binding=run/'inputs/textbook_sources.json'
+        if binding.is_file():return dict(books=json.loads(binding.read_text())['books'])
+        if not pdf.is_file():raise HTTPException(404,"이 논문에는 연결된 교재가 없습니다.")
+        job=json.loads((run/'job.json').read_text());book=library.register(pdf,job.get('textbook_name','Textbook.pdf'),job.get('textbook_name','').removesuffix('.pdf'))
+        atomic=dict(version=1,books=[dict(book,offset=0)],textbook_sha256=digest(pdf))
+        from stable_qwen import atomic_json
+        atomic_json(binding,atomic)
+        return dict(books=atomic['books'])
+
+    @app.post("/api/runs/{run_id}/read-with-library",status_code=202)
+    def read_with_library(run_id:str):
+        original=job_folder(run_id);books=library.list()
+        if not books:raise HTTPException(422,"배운 교재를 먼저 추가해 주세요.")
+        binding=original/'inputs/textbook_sources.json'
+        if binding.is_file() and [b['id'] for b in json.loads(binding.read_text())['books']]==[b['id'] for b in books]:
+            return dict(run_id=run_id,cached=True,status=status(run_id)['status'])
+        if settings.get('proposition_provider')=='topdown' and settings.get('event_provider')=='qwen' and not llm_available():raise HTTPException(422,"분석 서버 연결을 확인해 주세요.")
+        paper=original/'inputs/paper.pdf'
+        if not paper.is_file():raise HTTPException(404,"논문 원문을 찾을 수 없습니다.")
+        identifier=str(uuid.uuid4());folder=root/identifier;(folder/'inputs').mkdir(parents=True)
+        try:
+            shutil.copy2(paper,folder/'inputs/paper.pdf');snapshot=library.compose(folder,[b['id'] for b in books])
+            job=json.loads((original/'job.json').read_text())
+            write_json(folder/'job.json',dict(run_id=identifier,status='queued',paper_name=job.get('paper_name','Paper.pdf'),textbook_name=' · '.join(b['title'] for b in snapshot),library_book_ids=[b['id'] for b in snapshot],previous_run=run_id))
+            config=dict(settings,textbook=folder/'inputs/textbook.pdf',paper=folder/'inputs/paper.pdf',output_dir=folder/'analysis',seed_limit=job.get('seed_limit',5),scope_units=job.get('scope_units',20),knowledge_provider='extractive',catalog=None)
+            config['native_document']=config.get('proposition_provider')=='topdown' and config.get('event_provider')=='qwen'
+            config['defer_events']=config.get('event_provider','qwen')=='qwen' and not config['native_document']
+            with lock:states[identifier]=dict(status='queued')
+            pool.submit(execute,identifier,folder,config)
+        except Exception:
+            shutil.rmtree(folder);raise
+        return dict(run_id=identifier,status='queued',cached=False)
 
     @app.get("/api/schema")
     def schema(): return storage_schema()
@@ -126,13 +214,21 @@ def create_app(run_root=None, options=None):
 
     @app.post("/api/runs",status_code=202)
     async def upload(paper: UploadFile=File(...), textbook: UploadFile=File(None),
-                     seed_limit:int=Form(5),scope_units:int=Form(20),knowledge_provider:str=Form("extractive")):
+                     seed_limit:int=Form(5),scope_units:int=Form(20),knowledge_provider:str=Form("extractive"),library_books:str=Form(None)):
         if not 0 <= seed_limit <= 1000 or not 1 <= scope_units <= 500:
             raise HTTPException(422,"Invalid seed/scope budget")
         if knowledge_provider not in {"extractive","llm"}: raise HTTPException(422,"Unknown learning provider")
         if knowledge_provider=="llm" and not llm_available(): raise HTTPException(422,"LLM connection is not configured")
         if settings.get("proposition_provider")=="topdown" and settings.get("event_provider")=="qwen" and not llm_available():
             raise HTTPException(422,"Qwen 연결을 설정한 뒤 논문 전체 분석을 시작해 주세요.")
+        selected_books=None
+        if library_books is not None:
+            try:
+                selected_books=json.loads(library_books)
+                if not isinstance(selected_books,list) or not selected_books or any(not isinstance(i,str) for i in selected_books):raise ValueError()
+                if textbook is not None:raise ValueError()
+                for identifier in selected_books:library.get(identifier)
+            except (ValueError,TypeError):raise HTTPException(422,"책장에서 사용할 교재를 선택해 주세요.")
         run_id = str(uuid.uuid4())
         folder = root/run_id
         folder.mkdir()
@@ -156,18 +252,24 @@ def create_app(run_root=None, options=None):
             # Only the newly created, fixed UUID job directory is removed.
             shutil.rmtree(folder)
             raise
-        config = dict(settings,textbook=incoming/"textbook.pdf" if textbook else None,paper=incoming/"paper.pdf",
+        if selected_books:
+            try:book_snapshot=await run_in_threadpool(library.compose,folder,selected_books)
+            except Exception:
+                shutil.rmtree(folder);raise
+        textbook_present=bool(textbook or selected_books)
+        config = dict(settings,textbook=incoming/"textbook.pdf" if textbook_present else None,paper=incoming/"paper.pdf",
                       output_dir=folder/"analysis",seed_limit=seed_limit,scope_units=scope_units,knowledge_provider=knowledge_provider)
         config["native_document"]=config.get("proposition_provider")=="topdown" and config.get("event_provider")=="qwen"
         config["defer_events"]=config.get("event_provider","qwen")=="qwen" and not config["native_document"]
         # A configured catalog is an optimization for a matching textbook, never reused across other PDFs.
-        if config.get("catalog") and textbook:
+        if config.get("catalog") and textbook_present:
             c = Path(config["catalog"])
             expected = json.loads((c/"catalog_manifest.json").read_text(encoding="utf-8"))["pdf_sha256"]
             if await run_in_threadpool(digest,config["textbook"]) != expected: config["catalog"] = None
         with lock: states[run_id] = {"status":"queued"}
         write_json(folder/"job.json",dict(run_id=run_id,status="queued",seed_limit=seed_limit,scope_units=scope_units,
-            textbook_name=Path(textbook.filename.replace("\\","/")).name if textbook else "교과서 미제공",
+            textbook_name=" · ".join(b['title'] for b in book_snapshot) if selected_books else Path(textbook.filename.replace("\\","/")).name if textbook else "교과서 미제공",
+            library_book_ids=selected_books or [],
             paper_name=Path(paper.filename.replace("\\","/")).name))
         pool.submit(execute,run_id,folder,config)
         return dict(run_id=run_id,status="queued",status_url=f"/api/runs/{run_id}")
@@ -263,7 +365,7 @@ def create_app(run_root=None, options=None):
         value["llm_available"]=llm_available()
         unavailable=run/"analysis/document_background/unavailable.json"
         value["background_analysis"]=json.loads(unavailable.read_text(encoding="utf-8")) if unavailable.is_file() else None
-        return value
+        return describe_sources(run,value)
 
     @app.post("/api/runs/{run_id}/paper-readiness",status_code=202)
     def generate_paper_readiness(run_id:str):
@@ -467,7 +569,7 @@ def create_app(run_root=None, options=None):
                 meta=page_metadata(path,page,p["quote"])
                 results.append(dict(proposition_id=pid,highlights=meta["highlights"],match_status=meta["match_status"]))
             result["proposition_highlights"]=results
-        return dict(result,source=source,event_id=event_id,quote=quote)
+        return dict(result,source=source,event_id=event_id,quote=quote,textbook=source_book(job_folder(run_id),page) if source=="base" else None)
 
     def proposition_folder(run_id):
         analysis=job_folder(run_id)/"analysis"
@@ -550,69 +652,6 @@ def create_app(run_root=None, options=None):
         except (ValueError,OSError) as exc: raise HTTPException(409,str(exc))
         return FileResponse(output/filename,filename=filename)
 
-    def semantic_folder(run_id):
-        analysis=job_folder(run_id)/"analysis";pointer=analysis/"semantic_current.json"
-        if not pointer.exists(): return analysis/"semantic_v1"
-        output=(analysis/json.loads(pointer.read_text(encoding="utf-8"))["directory"]).resolve()
-        if not output.is_relative_to(analysis.resolve()): raise HTTPException(409,"Invalid semantic revision")
-        return output
-
-    @app.get("/api/runs/{run_id}/semantic-propositions")
-    def semantic_propositions(run_id:str,limit:int=20):
-        from semantic_propositions import overview,read_semantic
-        if not 2<=limit<=30: raise HTTPException(422,"Semantic display limit must be 2..30")
-        bundle=bundle_folder(run_id);analysis=job_folder(run_id)/"analysis"
-        with lock: active=semantic_states.get(run_id)
-        if active:
-            progress=analysis/"semantic_progress.json"
-            return dict(active,progress=json.loads(progress.read_text(encoding="utf-8")) if progress.exists() else {})
-        saved=analysis/"semantic_status.json"
-        if saved.exists():
-            status=json.loads(saved.read_text(encoding="utf-8"))
-            if status["status"]=="failed":return dict(status,previous_available=(semantic_folder(run_id)/"manifest.json").is_file())
-        if not (semantic_folder(run_id)/"manifest.json").is_file():return dict(status="not_generated")
-        try:return dict(status="complete",**overview(read_semantic(bundle,proposition_folder(run_id),semantic_folder(run_id)),limit))
-        except (ValueError,OSError) as exc:raise HTTPException(409,str(exc))
-
-    @app.post("/api/runs/{run_id}/semantic-propositions",status_code=202)
-    def generate_semantic(run_id:str):
-        import subprocess
-        bundle=bundle_folder(run_id);raw=proposition_folder(run_id);analysis=job_folder(run_id)/"analysis"
-        source_manifest=json.loads((raw/"manifest.json").read_text(encoding="utf-8"))
-        if source_manifest.get("provider")=="topdown_atomic":
-            parent=Path(source_manifest["parent_directory"]).resolve()
-            if not parent.is_relative_to(analysis.resolve()) or digest(parent/"manifest.json")!=source_manifest["parent_manifest_sha256"]:
-                raise HTTPException(409,"Invalid parent paragraph revision")
-            raw=parent
-        if not (raw/"manifest.json").exists():raise HTTPException(409,"Extract source propositions first")
-        if not (ROOT/"external_models/semantic_models/models.json").exists():raise HTTPException(422,"Run scripts/prepare_proposition_models.py first")
-        with lock:
-            if run_id in semantic_states:return dict(semantic_states[run_id])
-            semantic_states[run_id]=dict(status="queued")
-        def work():
-            try:
-                with lock:semantic_states[run_id]=dict(status="running")
-                relative="semantic_revisions/"+str(uuid.uuid4())
-                command=[str(settings["pure_python"]),"-X","utf8",str(ROOT/"scripts/semantic_propositions.py"),"--bundle",str(bundle),"--raw",str(raw),
-                         "--output",str(analysis/relative),"--progress-file",str(analysis/"semantic_progress.json")]
-                with (analysis/"semantic_worker.log").open("w",encoding="utf-8") as log:subprocess.run(command,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=3600)
-                write_json(analysis/"semantic_current.json",dict(directory=relative));write_json(analysis/"semantic_status.json",dict(status="complete"))
-            except Exception as exc:
-                message=str(exc);log=analysis/"semantic_worker.log"
-                if log.exists():message+="\n"+log.read_text(encoding="utf-8")[-1800:]
-                write_json(analysis/"semantic_status.json",dict(status="failed",error=message))
-            finally:
-                with lock:semantic_states.pop(run_id,None)
-        pool.submit(work);return dict(status="queued")
-
-    @app.get("/api/runs/{run_id}/semantic-propositions/files/{filename}")
-    def semantic_file(run_id:str,filename:str):
-        if filename not in {"manifest.json","claims.json","relations.json","pair_audit.json","compression_audit.json","excluded.json"}:raise HTTPException(404,"Unknown semantic artifact")
-        from semantic_propositions import read_semantic
-        try:read_semantic(bundle_folder(run_id),proposition_folder(run_id),semantic_folder(run_id))
-        except (ValueError,OSError) as exc:raise HTTPException(409,str(exc))
-        return FileResponse(semantic_folder(run_id)/filename,filename=filename)
-
     def event_folder(run_id):
         analysis=job_folder(run_id)/"analysis";pointer=analysis/"events_current.json"
         if not pointer.exists():return analysis/"events"
@@ -665,8 +704,7 @@ def create_app(run_root=None, options=None):
                 comparison["reading_scope"]=reading_view["reading_scope"]
                 comparison["reading_focus"]=dict(concept_id=concept,event_ids=[e["event_id"] for e in reading_view["events"]],
                     scope="all_analyzed_source_knowledge_independent_of_collapsed_map_background")
-            from analyze_proposition_bridges import read_bridges
-            comparison["proposition_bridges"]=read_bridges(job_folder(run_id)/"analysis",proposition_folder(run_id),folder)
+            comparison["proposition_bridges"]=dict(status="not_used",pairs=[])
             comparison["source_event_manifest_sha256"]=digest(folder/"manifest.json")
             from knowledge_overlap import summarize_overlap
             comparison["vocabulary"]=summarize_overlap(validate_bundle(bundle))
@@ -740,11 +778,10 @@ def create_app(run_root=None, options=None):
         if not 1 <= paper_budget <= 500 or not 0 <= base_budget <= 500:
             raise HTTPException(422,"Analysis budgets must be paper 1..500 and textbook 0..500")
         if not (raw/"manifest.json").is_file():raise HTTPException(409,"Extract source propositions first")
-        if settings.get("event_provider","qwen")=="srl" and not (ROOT/"external_models/role_model/manifest.json").is_file():raise HTTPException(422,"Prepare the public SRL role model first")
         with lock:
             if run_id in event_states:return dict(event_states[run_id])
             event_states[run_id]=dict(status="queued")
-        provider=settings.get("event_provider","qwen")
+        provider="qwen"
         steps=list(scope_steps(paper_budget,base_budget)) if provider=="qwen" else [(paper_budget,base_budget)]
         session=str(uuid.uuid4())
         def work(index=0, previous=None):
@@ -754,13 +791,12 @@ def create_app(run_root=None, options=None):
                 write_json(analysis/"event_status.json",dict(event_states[run_id]))
                 relative="event_revisions/"+str(uuid.uuid4())
                 current_paper,current_base=steps[index]
-                script="kg_native_demo_build.py" if provider=="qwen" else "event_graph.py"
+                script="kg_native_demo_build.py"
                 command=[str(settings["prepare_python"]),"-X","utf8",str(ROOT/"scripts"/script),"--bundle",str(bundle),"--raw",str(raw),
                          "--output",str(analysis/relative),"--progress-file",str(analysis/"event_progress.json")]
                 if provider=="qwen":
                     command += ["--paper-limit",str(current_paper),"--base-limit",str(current_base),"--effort",settings["qwen_effort"]]
                     if previous:command += ["--seed-cache",str(previous/"qwen_requests"/settings["qwen_effort"])]
-                else:command += ["--role-python",str(settings["pure_python"])]
                 with (analysis/f"event_worker_{session}_{index}.log").open("w",encoding="utf-8") as log:subprocess.run(command,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=3600)
                 if provider=="qwen":
                     write_json(analysis/"event_progress.json",dict(stage="qwen_core_relations",status="running"))
@@ -968,18 +1004,19 @@ if __name__ == "__main__":
     parser.add_argument("--port",type=int,default=8765)
     parser.add_argument("--run-root",type=Path,default=ROOT/"outputs/demo_api_runs")
     parser.add_argument("--catalog",type=Path)
-    for option in ("prepare-python","pure-python","entity-model","relation-model"):
+    for option in ("prepare-python",):
         parser.add_argument("--"+option,type=Path)
     parser.add_argument("--threads",type=int)
     parser.add_argument("--knowledge-provider",choices=["extractive","llm"],default="extractive")
     parser.add_argument("--knowledge-model")
-    parser.add_argument("--proposition-provider",choices=["syntax","llm","topdown","off"],default="topdown")
-    parser.add_argument("--semantic-provider",choices=["nli","off"],default="nli")
-    parser.add_argument("--event-provider",choices=["qwen","srl"],default="qwen")
+    parser.add_argument("--proposition-provider",choices=["topdown"],default="topdown")
+    parser.add_argument("--semantic-provider",choices=["off"],default="off")
+    parser.add_argument("--event-provider",choices=["qwen"],default="qwen")
     parser.add_argument("--qwen-paper-limit",type=int,default=12)
     parser.add_argument("--qwen-base-limit",type=int,default=18)
     parser.add_argument("--qwen-effort",choices=["low","none"],default="low")
     parser.add_argument("--thinking-mode",choices=["server_default","disabled"],default="server_default")
+    parser.add_argument("--cache-policy",choices=["exact","off"],default="exact")
     args = parser.parse_args()
     options={k:v for k,v in vars(args).items() if k not in {"run_root","port"} and v is not None}
     uvicorn.run(create_app(args.run_root,options),host="127.0.0.1",port=args.port)

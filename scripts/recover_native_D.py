@@ -24,7 +24,9 @@ def conservative_normalize(value,tokens):
                 old={f:deepcopy(scope.get(f)) for f in ('about','reference','outcome')}
                 for f in ('about','reference','outcome'):scope[f]=[]
                 audit.append(dict(event=i,action='remove_asserted_roles_from_explicitly_unclear_scope',original=old))
-    validate(fixed,tokens,require_types=True,require_claims=True)
+    from extraction_validation import validate_with_uncertainty
+    fixed,uncertain=validate_with_uncertainty(fixed,tokens,require_claims=True)
+    audit.extend(uncertain)
     return fixed,audit
 
 
@@ -64,7 +66,7 @@ def recover(run):
           base_limit=sum(r['source']=='base' for r in records),effort=effort,reuse_responses=package,context_mode='off',full_document=True)
     atomic_json(target/'deterministic_recovery_audit.json',dict(recovered=len(repairs),source_revision=str(source.relative_to(analysis)),
         original_files_unchanged=True,new_model_requests=0,repairs=audit_rows,
-        policy='Only broaden qualifier category or remove roles from explicitly unclear scopes; never invent/drop source events, qualifiers or conditions.'))
+        policy='Only broaden a nonstandard qualifier category or withhold invalid type-participant mappings as unclear; never invent/drop source events, participants, source spans, qualifiers or conditions.'))
     # Recovery audit is separate from the event artifact manifest; evidence files
     # and all hashes in the new projection have already been validated by build.
     atomic_json(analysis/'events_current.json',dict(directory=str(target.relative_to(analysis))))

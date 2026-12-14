@@ -26,14 +26,14 @@ def match(b):
 
 
 class ResultLastProjectionTests(unittest.TestCase):
-    def test_expanded_selection_keeps_results_last_without_changing_selected_ids(self):
+    def test_expanded_selection_preserves_background_result_contribution_story(self):
         events=[event('p'+str(i),'paper') for i in range(4)]
         roles=['conclusion','result','background','result']
         ranking=dict(method='reviewed',sources=dict(paper=[dict(proposition_id=e['proposition_id'],content_role=dict(primary=role)) for e,role in zip(events,roles)]))
         view=project_concepts(data(events),limit=3,ranking=ranking)
-        self.assertEqual([c['proposition_id'] for c in view['claims']],['p2','p0','p1'])
+        self.assertEqual([c['proposition_id'] for c in view['claims']],['p2','p1','p0'])
         self.assertEqual([c['number'] for c in view['claims']],[1,2,3])
-        self.assertEqual([c['selection_basis']['shared_importance_rank'] for c in view['claims']],[3,1,2])
+        self.assertEqual([c['selection_basis']['shared_importance_rank'] for c in view['claims']],[3,2,1])
 
 
 if __name__=='__main__':unittest.main()

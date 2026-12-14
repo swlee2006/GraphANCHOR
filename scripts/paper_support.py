@@ -120,7 +120,7 @@ def execute(run):
     from prepared_background import initial_targets
     from reading_foundations import safe_call as call
     from paper_readiness import inventory
-    run=Path(run);inv=inventory(run);targets,_=initial_targets(run);saved=read_support(run,inv,targets)
+    run=Path(run);inv=inventory(run);targets,_=initial_targets(run);saved=read_support(run,inv,targets) if __import__('execution_protocol').cache_allowed(run) else {}
     if saved:
         completed={t['id'] for t in saved.get('targets',targets)}
         if {t['id'] for t in targets}<=completed:return dict(requests=0,cached=True,links=len(saved['links']))

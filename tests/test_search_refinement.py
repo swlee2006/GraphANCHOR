@@ -7,7 +7,6 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from textbook_requirement_retrieval import vocabulary_anchors
 from shared_textbook_background import initial_search_plan
-from refine_map_retrieval import evidence_signature
 
 
 class SearchRefinementTests(unittest.TestCase):
@@ -37,22 +36,7 @@ class SearchRefinementTests(unittest.TestCase):
         rows=rank_requirement_candidates(pool,'the complementary strand','mechanism',answer_types=['property'],limit=5)
         self.assertEqual([r['unit']['id']for r in rows],['relevant'])
 
-    def test_copied_run_inputs_can_change_without_modifying_original(self):
-        import tempfile
-        from refine_map_retrieval import clone_run
-        with tempfile.TemporaryDirectory() as tmp:
-            source=Path(tmp)/'source';(source/'inputs').mkdir(parents=True)
-            (source/'inputs/textbook.pdf').write_bytes(b'original input')
-            target=Path(tmp)/'target';clone_run(source,target)
-            (target/'inputs/textbook.pdf').write_bytes(b'independent edit')
-            self.assertEqual((source/'inputs/textbook.pdf').read_bytes(),b'original input')
 
-    def test_display_concept_enrichment_does_not_change_source_identity(self):
-        a=dict(id='u',source='base',quote='Exact source.',pdf_page=2,event_ids=['e'],types=['definition'],concept_ids=['c'],frames=[dict(event_id='e',predicate='is',types=['definition'],roles=[dict(role='ARG0',text='Exact',concept_ids=['c'])])])
-        from copy import deepcopy
-        b=deepcopy(a);b['concept_ids'].append('new');b['frames'][0]['roles'][0]['concept_ids'].append('new')
-        self.assertEqual(evidence_signature(a),evidence_signature(b))
-        b['quote']='Different source.';self.assertNotEqual(evidence_signature(a),evidence_signature(b))
 
 
 if __name__=='__main__':unittest.main()

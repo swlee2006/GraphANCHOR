@@ -1,4 +1,22 @@
 /* Textbook support is part of the proposition map, not a separate screen. */
+.concept-map-active .event-canvas{background:#fff;border:1px solid #dfe5e1;border-radius:16px;overflow:hidden}
+.reading-map-caption{font-size:11px;line-height:1.6;color:#68756f;margin:12px 0}
+#reading-presentation-toggle[aria-pressed=true]{background:#edf2ed;border-color:#94a794;color:#34573e}
+.reading-presentation.events-active{background:#fffefb}
+.reading-presentation.events-active .app-header{display:none}
+.reading-presentation.events-active .explore-screen{padding-top:22px}
+.reading-presentation.events-active .graph-heading{margin-bottom:14px}
+.reading-presentation.events-active .event-controls{margin:12px 0}
+.reading-presentation.events-active .event-controls>:not(#reading-support-overlay):not(#reading-support-overview):not(#reading-presentation-toggle){display:none!important}
+.reading-presentation.events-active .reading-support-hint,.reading-presentation.events-active .event-status,.reading-presentation.events-active .reading-support-scope{display:none!important}
+.reading-presentation.events-active .event-legend{font-size:13px;padding:8px 0 14px}
+.reading-presentation.events-active .event-canvas{height:calc(100vh - 225px)!important;min-height:620px;position:relative;top:auto}
+.reading-presentation.events-active .event-inspector{max-height:calc(100vh - 225px);padding-left:24px;top:12px}
+.reading-presentation.events-active .event-body{--reading-sidebar-width:390px}
+.reading-presentation.events-active .workspace-core{padding-top:4px}
+.reading-presentation.events-active .workspace-core-item{font-size:13px;padding:12px 4px}
+.reading-presentation.events-active .reading-group-handles{display:none}
+@media(max-width:650px){.reading-presentation.events-active .event-canvas{height:65vh!important;min-height:460px}.reading-presentation.events-active .event-inspector{max-height:none}.reading-map-caption{font-size:10px}}
 .reading-support-hint{font-size:13px;line-height:1.7;color:#61726b;margin:8px 0}
 .reading-support-scope{font-size:12px;color:#65736d;line-height:1.8;padding:16px 0}
 .reading-support-scope>summary{cursor:pointer}

@@ -26,11 +26,10 @@
 
 ## Reproducing locally
 
-이 저장소는 원문과 원응답을 배포하지 않습니다. 사례 설정은 `configs/readiness_demo_cases_v2.json`에 있습니다. 특히 Cas9 원문은 적법하게 확보해 `data/cross_domain_textbook_cases/biology_cas9/paper.pdf`에 직접 준비해야 합니다.
+이 저장소는 원문과 원응답을 배포하지 않습니다. 사례 전용 실행 설정은 제거했습니다. 적법하게 확보한 PDF와 명시적인 교재 조합 manifest로 동일한 파이프라인을 실행합니다. 원문을 Git 이력에서 복구하거나 자동 배포하지 않습니다.
 
 ```bash
-python scripts/run_readiness_demo_cases.py --prepare-only
-python scripts/department_connection.py run -- scripts/run_readiness_demo_cases.py
+python scripts/department_connection.py run -- scripts/run_analysis.py --paper /path/paper.pdf --textbook /path/textbook.pdf --output-dir outputs/YOUR_RUN_ID/analysis --cache-policy off
 ```
 
 준비 단계는 원문 제공자가 허용하는 공개 다운로드와 OpenStax 메타데이터를 이용합니다. 접근 제한이나 라이선스를 우회하지 않습니다. 추론 단계에는 본인의 모델 접근 권한과 사용량이 필요합니다. 불완전한 실행을 이어갈 때는 원문과 폴더를 보존한 뒤 `--resume`을 명시합니다.

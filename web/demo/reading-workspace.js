@@ -399,12 +399,12 @@ function readingCoreOrderEdges(value){
 }
 
 function readingLayoutKey(cy,value){
-  return ['reviewed-relations-v3',value.paper_relations?.revision||value.paper_relations?.source_key||'',state.run,value.claims.map(c=>c.proposition_id).join(','),cy.nodes().filter(n=>n.data('kind')==='support-space').map(n=>n.id()).join(','),readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
+  return ['shared-directed-v6',value.paper_relations?.revision||value.paper_relations?.source_key||'',state.run,value.claims.map(c=>c.proposition_id+':'+(c.selection_basis?.content_role?.primary||'')).join(','),'paper-only-layout-v1',readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
 }
 function arrangeReadingSources(cy,value){
   eventUI.readingScene=null;
   const coreIds=new Set(value.claims.flatMap(c=>c.member_event_ids));
-  let paper=cy.nodes().filter(n=>coreIds.has(n.id()));paper=paper.union(paper.connectedEdges('[kind="argument"]').connectedNodes()).union(cy.nodes().filter(n=>n.data('kind')==='support-space'));
+  let paper=cy.nodes().filter(n=>coreIds.has(n.id()));paper=paper.union(paper.connectedEdges('[kind="argument"]').connectedNodes());
   if(!paper.length)return;
   const key=readingLayoutKey(cy,value);
   if(eventUI.localLayout?.key!==key){
@@ -413,7 +413,8 @@ function arrangeReadingSources(cy,value){
   }
   const cache=eventUI.localLayout;
   paper.forEach(n=>{if(cache.core[n.id()])n.position(cache.core[n.id()]);});
-  const background=cy.nodes().difference(paper),occupied=paper.map(n=>n.boundingBox({includeLabels:true}));
+  GraphAnchorReadingOverlay.placeSupportSlots(cy,value.claims);
+  const background=cy.nodes().difference(paper).filter(n=>n.data('kind')!=='support-space'),occupied=paper.map(n=>n.boundingBox({includeLabels:true}));
   const backgroundIds=new Set(background.map(n=>n.id()));
   const edges=cy.edges('[kind="argument"]').filter(e=>backgroundIds.has(e.source().id())&&backgroundIds.has(e.target().id()));
   const components=background.union(edges).components().map(c=>c.nodes()).filter(c=>c.length);
@@ -473,13 +474,13 @@ function readingEventGroup(cy,ids){
   const edges=nodes.connectedEdges('[kind="argument"]');return nodes.union(edges).union(edges.connectedNodes()).union(cy.nodes().filter(n=>n.data('kind')==='support-space'&&ids.includes(n.data('support_claim'))));
 }
 function selectReadingBackgroundArea(point){
-  if(typeof selectPaperRelationAt==='function'&&selectPaperRelationAt(point))return true;
-  const label=eventUI.claimLabelHits?.find(h=>point.x>=h.x1&&point.x<=h.x2&&point.y>=h.y1&&point.y<=h.y2);if(label){selectConceptClaim(label.claim);return true;}
   if(!point)return false;
   const support=(eventUI.supportAreaHits||[]).find(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2);
   if(support){if(typeof openReadingSupportLocation==='function'&&openReadingSupportLocation(support.part,support.claim))return true;selectConceptClaim(support.claim);
     if(support.part.preparationId){const item=[...document.querySelectorAll('[data-preparation-id]')].find(n=>n.dataset.preparationId===support.part.preparationId);const extra=item?.closest('.readiness-more-questions');if(extra)extra.open=true;item?.scrollIntoView({block:'nearest'});}
     return true;}
+  if(typeof selectPaperRelationAt==='function'&&selectPaperRelationAt(point))return true;
+  const label=eventUI.claimLabelHits?.find(h=>point.x>=h.x1&&point.x<=h.x2&&point.y>=h.y1&&point.y<=h.y2);if(label){selectConceptClaim(label.claim);return true;}
   const hit=(eventUI.backgroundAreaHits||[]).filter(h=>point.x>=h.box.x1&&point.x<=h.box.x2&&point.y>=h.box.y1&&point.y<=h.box.y2)
     .sort((a,b)=>a.box.w*a.box.h-b.box.w*b.box.h)[0];
   if(hit){selectConceptClaim(hit.claim,hit.events[0]);return true;}
@@ -509,52 +510,77 @@ function installClaimHighlights(cy,value){
     if(typeof GraphAnchorReadingOverlay!=='undefined'){
       const pad=28*cy.zoom(),all=[];
       for(const claim of value.claims){
-        const group=readingEventGroup(cy,claim.member_event_ids).nodes();if(!group.length)continue;
+        const group=readingEventGroup(cy,claim.member_event_ids).nodes().filter(n=>n.data('kind')!=='support-space');if(!group.length)continue;
         const points=GraphAnchorReadingOverlay.region(group.map(n=>{const b=n.renderedBoundingBox({includeLabels:true});return [
           {x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),pad);
         all.push(...points);const peer=typeof paperRelationUI!=='undefined'&&value.paper_relations?.relations.find(r=>r.id===paperRelationUI.selected);
         const hovered=claim.event_id===active||peer&&[peer.left,peer.right].includes(claim.proposition_id);
-        GraphAnchorReadingOverlay.outline(context,points);context.fillStyle=hovered?'rgba(190,87,100,.12)':'rgba(190,87,100,.045)';
-        context.strokeStyle=hovered?'#b75f70':'rgba(183,95,112,.5)';context.lineWidth=hovered?2.2:1.1;context.fill();context.stroke();
+        const muted=eventUI.focusClaim&&claim.event_id!==eventUI.focusClaim&&!hovered;
+        GraphAnchorReadingOverlay.outline(context,points);context.fillStyle=muted?'rgba(190,87,100,.012)':hovered?'rgba(190,87,100,.12)':'rgba(190,87,100,.055)';
+        context.strokeStyle=muted?'rgba(183,95,112,.16)':hovered?'#b75f70':'rgba(183,95,112,.72)';context.lineWidth=hovered?2.2:1.35;context.fill();context.stroke();
         const box=group.renderedBoundingBox({includeLabels:true});
-        context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#965260';
+        context.font='600 14px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#965260';
         const title=String(claim.number).padStart(2,'0')+(claim.selection_basis?.content_role?' · '+claim.selection_basis.content_role.label:''),width=context.measureText(title).width+10;
         const cx=points.reduce((s,p)=>s+p.x,0)/points.length,top=Math.min(...points.map(p=>p.y));
-        const choices=[{x:cx-width/2,y:top-19},{x:box.x1-5,y:box.y1-22},{x:cx-width/2,y:top+4},{x:box.x2-width,y:box.y2+4}];
+        const sentence=cy.nodes().filter(n=>claim.member_event_ids.includes(n.id())).renderedBoundingBox({includeLabels:true});
+        const sx=(sentence.x1+sentence.x2)/2;
+        // A shared concept can stretch an enclosure into another stage. Anchor
+        // its role label at the sentence itself so the reading order stays visible.
+        const choices=claim.selection_basis?.content_role?
+          [{x:cx-width/2,y:top-25},{x:sx-width/2,y:sentence.y1-27},{x:sentence.x2+7,y:sentence.y1-8},{x:sentence.x1-width-7,y:sentence.y1-8}]:
+          [{x:cx-width/2,y:top-19},{x:box.x1-5,y:box.y1-22},{x:cx-width/2,y:top+4},{x:box.x2-width,y:box.y2+4}];
         const nodeBoxes=cy.nodes().filter(n=>n.data('kind')!=='support-space').map(n=>n.renderedBoundingBox({includeLabels:true}));
         const overlap=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
-        const candidates=choices.map(p=>({x1:p.x,y1:p.y,x2:p.x+width,y2:p.y+19})).filter(p=>p.x1>=3&&p.y1>=3&&p.x2<=w-3&&p.y2<=h-3);
+        const candidates=choices.map(p=>({x1:p.x,y1:p.y,x2:p.x+width,y2:p.y+23})).filter(p=>p.x1>=3&&p.y1>=3&&p.x2<=w-3&&p.y2<=h-3);
         const label=candidates.sort((a,b)=>[...eventUI.claimLabelHits,...nodeBoxes].reduce((s,o)=>s+overlap(a,o)-overlap(b,o),0))[0];
-        if(label){context.fillStyle='#fcf7f8';context.fillRect(label.x1,label.y1,width,19);context.fillStyle='#965260';context.fillText(title,label.x1+5,label.y1+13);
+        if(label&&!muted){context.fillStyle='#fffafb';context.beginPath();context.roundRect(label.x1,label.y1,width,23,6);context.fill();context.fillStyle='#965260';context.fillText(title,label.x1+5,label.y1+16);
         eventUI.claimLabelHits.push({...label,claim:claim.event_id});}
         eventUI.claimAreaRegions.push({claim:claim.event_id,points,nodeIds:group.map(n=>n.id()),area:box.w*box.h});
       }
-      if(all.length){
-        const outer=GraphAnchorReadingOverlay.hull(all.flatMap(p=>[{x:p.x-16,y:p.y-16},{x:p.x+16,y:p.y+16}]));
+      if(all.length&&!eventUI.focusClaim){
+        const outer=GraphAnchorReadingOverlay.hull(all.flatMap(p=>[{x:p.x-30,y:p.y-30},{x:p.x+30,y:p.y+30}]));
         GraphAnchorReadingOverlay.outline(context,outer);context.strokeStyle='rgba(125,108,107,.5)';context.lineWidth=1;context.setLineDash([6,6]);context.stroke();context.setLineDash([]);
       }
       eventUI.supportAreaHits=[];
       if(typeof readingSupport!=='undefined'&&readingSupport.overlay&&readingSupport.projection){
         const seen=new Set();
         const labels={definition:'정의',property:'속성',mechanism:'작동 원리',procedure:'절차',observation:'관찰',comparison:'비교',model_principle:'원리',recommendation:'제안'};
-        for(const part of readingSupport.projection.parts){
+        const displayParts=[],patches=new Map();
+        for(const original of readingSupport.projection.parts){
+          if(original.conceptIds?.length&&!original.whole){const key=original.claim+'|'+[...original.conceptIds].sort().join(',');const previous=patches.get(key);if(previous){previous.types=[...new Set([...previous.types,...original.types])];previous.relatedPreparationIds.push(original.preparationId);previous.partialScope=previous.partialScope||original.partialScope;continue;}const part={...original,types:[...original.types],relatedPreparationIds:[original.preparationId]};patches.set(key,part);displayParts.push(part);}else displayParts.push(original);
+        }
+        for(const part of displayParts){
+          if(eventUI.focusClaim&&part.claim!==eventUI.focusClaim)continue;
           const key=part.claim+'|'+part.event+'|'+part.text+'|'+part.function;if(seen.has(key))continue;seen.add(key);
           const ids=part.whole?readingEventGroup(cy,[part.event]).nodes().map(n=>n.id()):part.conceptIds;
           const nodes=cy.nodes().filter(n=>ids.includes(n.id()));
           let box;
           if(nodes.length){
-            const b=nodes.renderedBoundingBox({includeLabels:true});
-            box={x1:b.x1-10,y1:b.y1-10,x2:b.x2+10,y2:b.y2+10,w:b.w+20,h:b.h+20};
+            // Overview labels are hidden: their invisible bounds and a fixed
+            // screen padding must not exaggerate a small explanatory aspect.
+            const padding=Math.max(2,Math.min(10,10*cy.zoom()));
+            const b=nodes.renderedBoundingBox({includeLabels:showDetails});
+            box={x1:b.x1-padding,y1:b.y1-padding,x2:b.x2+padding,y2:b.y2+padding,w:b.w+2*padding,h:b.h+2*padding};
             // A participant patch surrounds its own node/label, never its predicate.
             GraphAnchorReadingOverlay.outline(context,GraphAnchorReadingOverlay.hull(nodes.map(n=>{
-              const q=n.renderedBoundingBox({includeLabels:true});return [{x:q.x1-10,y:q.y1-10},{x:q.x2+10,y:q.y1-10},{x:q.x2+10,y:q.y2+10},{x:q.x1-10,y:q.y2+10}];}).flat()));
-            context.fillStyle=part.partialScope?'rgba(42,125,190,.10)':'rgba(42,125,190,.24)';context.strokeStyle='rgba(42,125,190,.8)';context.lineWidth=1.3;context.fill();context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
+              const q=n.renderedBoundingBox({includeLabels:showDetails});return [{x:q.x1-padding,y:q.y1-padding},{x:q.x2+padding,y:q.y1-padding},{x:q.x2+padding,y:q.y2+padding},{x:q.x1-padding,y:q.y2+padding}];}).flat()));
+            context.fillStyle=part.partialScope?'rgba(42,125,190,.20)':'rgba(42,125,190,.32)';context.strokeStyle='rgba(42,125,190,.9)';context.lineWidth=1.3;context.fill();context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
           }else{
             const n=cy.getElementById(part.slotId);if(!n.length)continue;
-            const center=n.renderedPosition(),radius=Math.max(3,Math.min(28,32*cy.zoom()));
-            context.beginPath();context.arc(center.x,center.y,radius,0,Math.PI*2);context.fillStyle='#d8eafa';context.fill();context.strokeStyle='#4186b8';context.lineWidth=1.4;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
-            const type=part.types.find(t=>labels[t])||'property';context.font='600 '+Math.min(11,radius*.8)+'px Segoe UI, Malgun Gothic, sans-serif';context.textAlign='center';context.fillStyle='#235e89';if(showDetails&&radius>=10&&center.x-radius>=0&&center.x+radius<=w&&center.y-radius>=0&&center.y+radius<=h)context.fillText(labels[type],center.x,center.y+4);context.textAlign='left';
-            eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:center.x-radius,y1:center.y-radius,x2:center.x+radius,y2:center.y+radius},filled:true,bubble:true});
+            const center=n.renderedPosition(),focused=!eventUI.focusClaim||part.claim===eventUI.focusClaim;
+            const detailed=showDetails&&focused;
+            const width=detailed?Math.min(205,Math.max(155,215*cy.zoom())):Math.max(12,70*cy.zoom()),height=detailed?62:Math.max(7,22*cy.zoom());
+            const x=center.x-width/2,y=center.y-height/2;
+            const anchor=cy.getElementById(part.event);const a=anchor.length?anchor.renderedPosition():center;
+            if(detailed){context.beginPath();context.moveTo(a.x,a.y);context.lineTo(center.x,center.y);context.strokeStyle='rgba(51,122,169,.6)';context.lineWidth=1;context.setLineDash([4,4]);context.stroke();context.setLineDash([]);}
+            context.beginPath();context.roundRect(x,y,width,height,detailed?8:4);context.fillStyle=detailed?(focused?'#e2f0fa':'#edf3f6'):(part.partialScope?'rgba(42,125,190,.20)':'rgba(42,125,190,.32)');context.fill();context.strokeStyle=focused?'#4385b3':'#a3bbc9';context.lineWidth=1.2;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
+            if(detailed&&x>=0&&x+width<=w&&y>=0&&y+height<=h){
+              const topic=part.text||'교재 배경';context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.textAlign='center';context.fillStyle='#235e89';
+              const words=topic.split(/\s+/);let lines=[''];for(const word of words){let last=lines.at(-1);if(context.measureText((last+' '+word).trim()).width>width-14&&last)lines.push(word);else lines[lines.length-1]=(last+' '+word).trim();}
+              lines=lines.slice(0,2);if(lines.length===2&&words.join(' ').length>lines.join(' ').length)lines[1]+='…';
+              lines.forEach((line,i)=>context.fillText(line,center.x,center.y-13+i*15));context.font='10px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#567688';context.fillText((part.types.filter(t=>labels[t]).map(t=>labels[t]).join(' · ')||'배경')+' · 교재 근거',center.x,center.y+22);context.textAlign='left';
+            }
+            eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:x,y1:y,x2:x+width,y2:y+height},filled:true,branch:true});
             continue;
           }
           eventUI.supportAreaHits.push({claim:part.claim,part,box,filled:true,patch:true});

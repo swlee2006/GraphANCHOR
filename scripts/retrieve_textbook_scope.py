@@ -8,10 +8,10 @@ manual textbook excerpts:
    context.
 2. Use a hosted embedding endpoint only to retrieve candidate blocks for a
    paper-derived query; similarity is not treated as a semantic edge.
-3. Export a fixed-size text-unit scope for the downstream PURE concept
+3. Export a fixed-size text-unit scope for downstream concept
    extractor. The default selector explicitly balances paper-seed coverage and
    Maximal Marginal Relevance (MMR), rather than relying on case-specific
-   textbook rules. PURE is therefore never run over the entire textbook.
+   textbook rules. The current demo indexes the whole body and reviews selected passages.
 
 The OpenAI-compatible API call is intended for the course JupyterHub service.
 It reads the endpoint credentials injected by that environment and does not

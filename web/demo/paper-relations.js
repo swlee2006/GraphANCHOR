@@ -1,9 +1,9 @@
 "use strict";
 const paperRelationUI={visible:true,selected:null};
 const paperRelationLabels={motivates:'문제 제기',describes_method:'방법 설명',evidence_for:'뒷받침',explains:'설명',elaborates:'구체화',qualifies:'조건·한계',contrasts:'대조',same_claim:'같은 내용'};
-const paperRelationsToggle=el('button','문장 관계','secondary');paperRelationsToggle.id='paper-relations-toggle';paperRelationsToggle.type='button';paperRelationsToggle.setAttribute('aria-pressed','true');
-const peerIcon=el('i');peerIcon.dataset.lucide='git-branch';paperRelationsToggle.prepend(peerIcon);eventControls.append(paperRelationsToggle);
-paperRelationsToggle.onclick=()=>{paperRelationUI.visible=!paperRelationUI.visible;paperRelationsToggle.setAttribute('aria-pressed',String(paperRelationUI.visible));eventUI.paintClaimAreas?.();};
+const paperRelationsToggle=el('input');paperRelationsToggle.id='paper-relations-toggle';paperRelationsToggle.type='checkbox';paperRelationsToggle.checked=true;
+const paperRelationsOption=el('label',undefined,'reading-display-option');paperRelationsOption.append(paperRelationsToggle,el('span','문장 관계'));eventControls.append(paperRelationsOption);
+paperRelationsToggle.onchange=()=>{paperRelationUI.visible=paperRelationsToggle.checked;eventUI.paintClaimAreas?.();};
 function paperRelationSkeleton(rows,claims){
   const parent=new Map(claims.map(c=>[c.proposition_id,c.proposition_id]));
   const find=x=>parent.get(x)===x?x:find(parent.get(x));
@@ -45,6 +45,16 @@ function drawPaperRelations(context,cy,value,regions,active){
     let from=boundary(a,ca,cb),to=boundary(b,cb,ca);
     const overlap=GraphAnchorReadingOverlay.intersects(a.points,b.points),bend=overlap?Math.max(45,Math.abs(ca.x-cb.x)*.22):18;
     let control={x:(from.x+to.x)/2,y:(from.y+to.y)/2-bend};
+    if(!overlap){
+      const obstacles=regions.filter(r=>r!==a&&r!==b).map(r=>{const c=center(r);return {...c,rx:Math.max(...r.points.map(p=>p.x))-c.x+9,ry:Math.max(...r.points.map(p=>p.y))-c.y+9};});
+      const candidates=[0,-80,80,-160,160,-280,280].map(offset=>({x:Math.max(12,Math.min(cy.width()-12,control.x+offset)),y:control.y}));
+      const cost=c=>{
+        const f=boundary(a,ca,c),t=boundary(b,cb,c);let collisions=0;
+        for(let step=1;step<20;step++){const v=step/20,u=1-v,p={x:u*u*f.x+2*u*v*c.x+v*v*t.x,y:u*u*f.y+2*u*v*c.y+v*v*t.y};for(const o of obstacles)if(((p.x-o.x)/o.rx)**2+((p.y-o.y)/o.ry)**2<1)collisions++;}
+        return collisions*10000+Math.abs(c.x-(ca.x+cb.x)/2);
+      };
+      control=candidates.sort((x,y)=>cost(x)-cost(y))[0];from=boundary(a,ca,control);to=boundary(b,cb,control);
+    }
     if(overlap){from={x:ca.x,y:Math.min(...a.points.map(p=>p.y))};to={x:cb.x,y:Math.min(...b.points.map(p=>p.y))};control={x:(from.x+to.x)/2,y:Math.max(14,Math.min(from.y,to.y)-50-index*4)};}
     if(reverse)[from,to]=[to,from];
     const strong=r.id===paperRelationUI.selected,color=r.type==='contrasts'?'#9b7945':'#54776a';
@@ -91,7 +101,7 @@ renderConceptInspector=function(){
     item.ontoggle=()=>{if(item.open){paperRelationUI.selected=r.id;eventUI.paintClaimAreas?.();}};section.append(item);
   }
   if(!shown.length&&['reviewed','partially_reviewed'].includes(data?.status))section.append(el('p','현재 선택 범위에서 설명 관계를 확인하지 못했습니다. 관계가 없다는 뜻은 아닙니다.','paper-relations-hint'));
-  const host=document.getElementById('concept-selected-sentence');if(host)host.after(section);else eventDetails.append(section);
+  const host=document.getElementById('reading-support-evidence')||document.getElementById('concept-selected-sentence');if(host)host.after(section);else eventDetails.append(section);
   if(data?.relations?.length&&!eventLegend.querySelector('.paper-relation-legend')){
     const legend=el('span',undefined,'paper-relation-legend'),line=el('b');line.style.cssText='width:22px;height:0;border-radius:0;background:transparent;border-top:2px solid #54776a';legend.append(line,document.createTextNode('문장 관계 · 화살표는 설명 방향'));eventLegend.append(legend);
   }

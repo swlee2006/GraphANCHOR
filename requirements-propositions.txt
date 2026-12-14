@@ -1,4 +1,4 @@
-# Run in .venv-research, separate from the API and PURE environments.
+# Source tokenization and language parsing for the native runtime.
 spacy==3.7.5
 textacy==0.13.0
 numpy<2

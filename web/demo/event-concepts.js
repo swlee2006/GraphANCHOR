@@ -241,7 +241,7 @@ function selectConceptKeyword(cid){
   eventDetails.scrollTop=0;
   eventUI.selectedConcept=cid;
   const node=eventUI.result.nodes.find(n=>n.id===cid);
-  const first=node?.paper_event_ids?.[0];
+  const first=node?.paper_event_ids?.includes(eventUI.focusClaim)?eventUI.focusClaim:node?.paper_event_ids?.[0];
   if(first)selectConceptClaim(first,null,null,true);
   else{eventUI.focusClaim=null;eventUI.activeBackground=null;eventUI.selectedEvent=null;eventUI.cy.elements().removeClass("dim focus-paper focus-background focus-path focus-context selected-concept background-secondary background-active-link relation-hover");eventUI.cy.getElementById(cid).addClass("selected-concept");renderConceptInspector();}
 }

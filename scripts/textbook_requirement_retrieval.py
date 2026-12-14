@@ -62,7 +62,8 @@ def build_index(pdf,catalog,folder):
     if book_manifest["pdf_sha256"]!=source_hash:raise ValueError("Textbook/catalog identity mismatch")
     with fitz.open(pdf) as doc:
         stop=min(region[0] for region in book_manifest["regions"].values())
-        for number in range(1,stop):
+        body_ranges=book_manifest.get("body_ranges",[[1,stop-1]])
+        for number in (n for start,end in body_ranges for n in range(start,end+1)):
             page=doc[number-1]
             sections=[r for r in outlines if r["start_pdf_page"]<=number<=r["end_pdf_page"]]
             heading=" > ".join(r["title"] for r in sorted(sections,key=lambda r:r["level"]))
@@ -86,6 +87,8 @@ def build_index(pdf,catalog,folder):
     con.commit();con.close();temporary.replace(database)
     atomic_json(manifest,dict(version=VERSION,pdf_sha256=source_hash,catalog_sha256=catalog_hash,counts=counts,
         parser="publisher outlines/index/glossary + PDF paragraph candidates; sparse Porter FTS5, not full semantic parsing"))
+    from learning_library import cache_sparse_index
+    cache_sparse_index(pdf,folder)
     return database
 
 
@@ -94,8 +97,23 @@ def search(con,query,kind,limit=30,require_all=False):
     if not terms:return []
     expression=(" AND " if require_all else " OR ").join('"'+w+'"' for w in terms[:50])
     rows=con.execute("SELECT docs.*,bm25(search,0,0,1,2) AS distance FROM search JOIN docs ON docs.id=search.id WHERE search MATCH ? AND docs.kind=? ORDER BY distance,docs.id LIMIT ?",(expression,kind,limit)).fetchall()
-    return [dict(r,extra=json.loads(r["extra"])) for r in rows
-            if not (kind=="body" and re.search(r"(?:^| > )(?:References|Bibliography|Answer Key)(?:$| > )",r["heading"],re.I))]
+    return publisher_rows(con,[dict(r,extra=json.loads(r["extra"])) for r in rows])
+
+
+def publisher_rows(con,rows):
+    # Identity-verified legacy catalogs may omit the answer appendix and extend
+    # the last chapter through it. Use the PDF's real TOC before exposing a hit.
+    from learning_library import publisher_heading
+    database=Path(con.execute('PRAGMA database_list').fetchone()[2])
+    pdf=next((p/'inputs/textbook.pdf' for p in database.parents if (p/'inputs/textbook.pdf').is_file()),Path('/nonexistent'))
+    out=[]
+    for r in rows:
+        if r['kind']=='body' and r.get('page'):
+            heading=publisher_heading(pdf,r['page'])
+            if heading:r=dict(r,heading=' > '.join(heading))
+            if re.search(r'(?:^| > )(?:References|Bibliography|Answer Key|Appendix\s+[A-Z]\s+Answers|Answers)(?:$| > )',r['heading'],re.I):continue
+        out.append(r)
+    return out
 
 
 def referenced_passages(con,pages,text,limit=80):
@@ -105,7 +123,7 @@ def referenced_passages(con,pages,text,limit=80):
     from retrieve_textbook_scope import build_bm25_index,bm25_scores
     placeholders=','.join('?' for _ in pages)
     raw=con.execute(f"SELECT * FROM docs WHERE kind='body' AND page IN ({placeholders}) ORDER BY page,id",pages).fetchall()
-    rows=[dict(r,extra=json.loads(r['extra'])) for r in raw]
+    rows=publisher_rows(con,[dict(r,extra=json.loads(r['extra'])) for r in raw])
     rows=[r for r in rows if not re.search(r'(?:^| > )(?:References|Bibliography|Answer Key)(?:$| > )',r['heading'],re.I)]
     if not rows:return []
     scores=bm25_scores(text,build_bm25_index([dict(text=r['text']) for r in rows],include_context=False))

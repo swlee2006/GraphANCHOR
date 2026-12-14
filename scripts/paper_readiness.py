@@ -33,7 +33,7 @@ def revision(analysis, pointer, default):
 @lru_cache(maxsize=6)
 def _structure(path, sha256):
     from paper_structure import structure_paper
-    from run_demo_pipeline import extract_blocks
+    from pdf_blocks import extract_blocks
     blocks, blank = extract_blocks(Path(path))
     return dict(structure_paper(Path(path), blocks), blank_pages=blank)
 

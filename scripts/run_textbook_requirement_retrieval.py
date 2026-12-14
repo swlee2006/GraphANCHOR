@@ -21,18 +21,19 @@ from textbook_requirement_retrieval import RETRIEVAL_POLICY
 
 
 def find_catalog(run):
-    run=Path(run);provenance=run/"source_provenance.json"
-    if provenance.exists():
-        case=json.loads(provenance.read_text(encoding="utf-8"))["case"]["id"]
-        candidate=ROOT/"data/cross_domain_textbook_cases"/case/"catalog"
-        if (candidate/"catalog_manifest.json").exists():return candidate
-    manifest=json.loads((run/"analysis/bundle/run_manifest.json").read_text(encoding="utf-8"))
-    prepared=Path(manifest["inputs"]["base"].get("prepared") or run/"analysis/work/base_prepared")
-    candidates=[run/"analysis/prepared_background/catalog",run/"analysis/document_background/catalog",prepared.parent/"textbook_catalog",ROOT/"outputs/biology_case/campbell_structure_v3/catalog"]
-    expected=manifest.get("metadata",{}).get("textbook_sha256")
-    for catalog in candidates:
-        path=catalog/"catalog_manifest.json"
-        if path.exists() and json.loads(path.read_text(encoding="utf-8")).get("pdf_sha256")==expected:return catalog
+    """Resolve only this run's uploaded/snapshotted textbook, never a sample book."""
+    run=Path(run);pdf=run/'inputs/textbook.pdf'
+    if not pdf.is_file():raise FileNotFoundError('The run has no uploaded textbook PDF')
+    expected=digest(pdf)
+    manifest=json.loads((run/'analysis/bundle/run_manifest.json').read_text(encoding='utf-8'))
+    if manifest.get('metadata',{}).get('textbook_sha256')!=expected:
+        raise ValueError('Uploaded textbook differs from the run source binding')
+    for catalog in [run/'analysis/document_background/catalog',run/'analysis/prepared_background/catalog',run/'analysis/work/textbook_catalog']:
+        path=catalog/'catalog_manifest.json'
+        if path.is_file():
+            if json.loads(path.read_text(encoding='utf-8')).get('pdf_sha256')!=expected:
+                raise ValueError('Textbook catalog belongs to a different PDF')
+            return catalog
     return None
 
 
@@ -205,7 +206,7 @@ def execute(run,budget=None,limit=0,target=None,wide=True,verification_requests=
     atomic_json(folder/"retrieval.json",dict(queries=queries,requirements=hits,selected_body=body,selected_definitions=definitions))
     status("selected_textbook_D",paragraphs=len(body),publisher_definitions=len(definitions))
     import spacy
-    from run_kg_native_pilot import run as extract
+    from native_extraction import run as extract
     from atomic_claims import materialize
     from kg_native_identity import bind_concepts
     nlp=spacy.load("en_core_web_sm",disable=["ner"])

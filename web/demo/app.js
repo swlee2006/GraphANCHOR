@@ -14,7 +14,7 @@ const ontologyNames = {EntityConcept:"대상·물질",ProcessConcept:"과정",Me
 const stageGroups = [
   ["논문 PDF 읽기",["paper_pdf"]], ["논문 개념·관계 추출",["paper_prepare","paper_inference","paper_import"]],
   ["교과서 관심 범위 검색",["textbook_scope","index_scope"]], ["Base KG 구축",["base_prepare","base_inference","base_import"]],
-  ["표기 대응·선행 후보 분석",["typed_graph_bundle"]], ["목표·요구 지식 분석",["learning_layers"]], ["원문 문장 분석",["propositions"]], ["사건·참여 역할 분석",["event_graph"]], ["문장 의미 정리",["semantic_propositions"]], ["그래프 준비 완료",["complete"]]
+  ["표기 대응·선행 후보 분석",["typed_graph_bundle"]], ["목표·요구 지식 분석",["learning_layers"]], ["원문 문장 분석",["propositions"]], ["사건·참여 역할 분석",["event_graph"]], ["그래프 준비 완료",["complete"]]
 ];
 const statusNames={queued:"대기 중",running:"분석 중",complete:"완료",failed:"실패",interrupted:"중단됨"};
 const dictionaryNames={not_checked:"사전 대조 안 됨",unique_catalog_form_match:"사전 표기 대응",no_unique_catalog_form_match:"유일한 표기 대응 없음"};
@@ -85,7 +85,7 @@ async function pollStatus(run){
     $("elapsed").textContent=formatTime((Date.now()-state.started)/1000);
     const groups=data.execution_mode==='native_whole_document'?[
       ['논문 전체 구조 확인',['fresh_pdf_structure']],['논문 전체 지식 분석',['fresh_paper_D']],
-      ['교과서 배경 지식 확인',['prepared_background','shared_textbook_and_E','initial_map_background']],['원리·과정의 설명 범위 검토',['textbook_foundations','document_flow']],
+      ['교과서 배경 지식 확인',['prepared_background','shared_textbook_and_E','initial_map_background']],['원리·과정의 설명 범위 검토',['textbook_foundations','targeted_background_repair','background_explanation_precision','document_flow']],
       ['논문 뒷받침 문장 확인',['paper_support']],['배경 탐색 연결',['local_question_preparation']],['읽기 지도 완료',['complete']]]:stageGroups;
     let current=groups.findIndex(g=>g[1].includes(data.stage));if(current<0)current=0;if(data.status==="complete")current=groups.length;
     $("stages").replaceChildren();groups.forEach(([name,stages],i)=>{

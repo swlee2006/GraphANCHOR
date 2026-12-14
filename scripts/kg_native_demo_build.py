@@ -17,7 +17,7 @@ from paper_abstract import extract_abstract
 from retrieve_textbook_scope import build_bm25_index, bm25_scores, lexical_tokens
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 from proposition_pipeline import read_result
-from run_kg_native_pilot import run as infer
+from native_extraction import run as infer
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -158,7 +158,7 @@ def build(bundle, raw, output, progress=None, paper_limit=12, base_limit=18, eff
     for record in records:
         response=json.loads((folder/(record["id"]+".response.json")).read_text(encoding="utf-8"))
         audit.append(dict(proposition_id=record["id"],status=response["status"],seconds=response["seconds"],
-                          reason=response.get("error") or response.get("error_type")))
+                          reason=response.get("error") or response.get("error_type"),failure_category=response.get("failure_category"),type_scope_uncertainties=len(response.get("annotation_uncertainties",[]))))
         if response["status"]!="valid":continue
         graph=json.loads((folder/(record["id"]+".graph.json")).read_text(encoding="utf-8"))
         events.extend(graph["events"])
@@ -229,7 +229,7 @@ def build(bundle, raw, output, progress=None, paper_limit=12, base_limit=18, eff
         limitations=["Only selected source sentences were analyzed; omitted sentences are not evidence of missing knowledge.",
             "Qwen output is unreviewed; passive roles, pronouns and logical scope may be wrong.",
             "Role edges and lexical background matches are not verified causal or educational prerequisite relations.",
-            "Existing PURE source concept extraction is unchanged; this replaces event extraction only.",
+            "Native source concepts derive from validated D spans; the empty CSV bootstrap is not an extracted graph.",
             "Publisher glossary definitions are preserved independently of Qwen extraction."])
     manifest["composition_code_sha256"] = {name:digest(ROOT/"scripts"/name) for name in
         ("kg_native_demo_build.py","kg_native_identity.py","kg_native_context.py","contextual_background_candidates.py","paper_abstract.py")}

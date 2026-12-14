@@ -47,3 +47,7 @@ python scripts/demo_api.py --port 8765 --proposition-provider topdown --semantic
 기본 API 실행 폴더는 `outputs/demo_api_runs/`입니다. 각 실행은 `inputs/`, `analysis/`, `job.json` 등으로 구분됩니다. 문서 흐름·지식 추출·교과서 검토는 별도의 저장 결과와 revision pointer를 사용합니다.
 
 원문·모델·프롬프트·추론 옵션이 달라지면 같은 요청으로 취급하지 않습니다. 모델이 바뀐 전후의 시간과 결과를 통제된 비교로 보고하지 마세요. 성공한 캐시와 원래 응답을 보존하고, 검증되지 않은 근거를 색칠하지 않는 것이 기본 원칙입니다.
+
+## Controlled inference
+
+`--cache-policy off` disables saved inference responses, pair reviews and stage-level report reuse. `exact` permits matching source/model/prompt requests. In both modes deterministic PDF catalogs remain source-bound and reusable. `analysis/execution_protocol.json` records source, code and prompt hashes; original failed attempts remain available. Controlled textbook comparisons separately record their frozen paper-analysis dependency.

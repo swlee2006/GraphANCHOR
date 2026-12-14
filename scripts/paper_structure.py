@@ -7,28 +7,12 @@ from pathlib import Path
 import fitz
 from paper_abstract import extract_abstract
 
-OVERRIDES=Path(__file__).resolve().parents[1]/"configs/paper_structure_overrides.json"
 
 def normalized(text):return " ".join(re.findall(r"\w+",text.casefold()))
 
 def structure_paper(pdf,blocks):
     abstract=extract_abstract(pdf)
-    overrides=OVERRIDES
-    override=json.loads(overrides.read_text(encoding="utf-8")).get(hashlib.sha256(Path(pdf).read_bytes()).hexdigest(),{}) if overrides.exists() else {}
     blocks=[dict(b) for b in blocks]
-    if override.get("paragraph_merges"):
-        lookup={b["unit_id"]:b for b in blocks};removed=set()
-        for ids in override["paragraph_merges"]:
-            if not ids or any(k not in lookup or k in removed for k in ids):raise ValueError("Invalid reviewed paragraph merge")
-            parts=[lookup[k] for k in ids]
-            if len({p["page_1_based"] for p in parts})!=1:raise ValueError("Reviewed merge crosses PDF pages")
-            parts[0].update(text=" ".join(p["text"] for p in parts),block_ids=[k for p in parts for k in p["block_ids"]],
-                            source_unit_ids=ids,structure_adjustment="reviewed_same_page_paragraph_reconstruction")
-            removed.update(ids[1:])
-        blocks=[b for b in blocks if b["unit_id"] not in removed]
-    verified=next((b for b in blocks if b["unit_id"]==override.get("abstract_unit_id")),None)
-    if verified:
-        abstract=dict(text=verified["text"],page=verified["page_1_based"],status=override.get("abstract_status","user_verified_abstract"),basis=override["basis"])
     with fitz.open(pdf) as doc:
         toc=doc.get_toc()
         layout={};body_sizes=Counter();first=[]
@@ -45,7 +29,7 @@ def structure_paper(pdf,blocks):
                     for s in spans:body_sizes[round(s["size"],1)]+=len(s["text"])
                 if page_no==1:first.append(row)
         body=body_sizes.most_common(1)[0][0] if body_sizes else 10
-        title=(override.get("title") or doc.metadata.get("title") or "").strip()
+        title=(doc.metadata.get("title") or "").strip()
         if not title or title.casefold() in {"untitled","article"}:
             titles=[r for r in first if 3<=len(r["text"].split())<=45 and r["size"]>=body*1.15 and r["bbox"][1]<250]
             title=max(titles,key=lambda r:r["size"])["text"] if titles else ""
@@ -70,11 +54,6 @@ def structure_paper(pdf,blocks):
             numbered_heading=bool(re.fullmatch(r"[IVX]+\.\s+[A-Z][A-Z\s–—-]+",text.strip()))
             uppercase_heading=words<=8 and text.isupper() and row.get("bold") and row.get("size",0)>=body*.98
             reference_heading=n in {"references","references and notes","bibliography"}
-            explicit_role=override.get("unit_roles",{}).get(block["unit_id"])
-            if explicit_role in {"metadata","caption","references"}:
-                annotated.append(dict(block,section_role=explicit_role,heading_path=list(path),abstract_basis=None,
-                                      structure_adjustment="source_PDF_reviewed_role"))
-                continue
             is_heading=not is_title and not is_abstract and (n in toc_titles or numbered_heading or uppercase_heading or reference_heading or (1<=words<=18 and row.get("bold") and row.get("size",0)>=body*1.06))
             if re.match(r"^(?:\[1\]\s|References(?: and Notes)?\s+1\.)",text):in_references=True
             role="body"
@@ -85,7 +64,6 @@ def structure_paper(pdf,blocks):
                 path=path[:max(0,level-2)]+[text]
                 headings.append(dict(title=text,level=level,page=block["page_1_based"],unit_id=block["unit_id"]))
                 in_references=reference_heading or in_references
-            elif explicit_role:role=explicit_role
             elif in_references:role="references"
             elif re.match(r"^(?:fig(?:ure)?\.?|table)\s*\d",text,re.I):role="caption"
             elif words<12:role="metadata"

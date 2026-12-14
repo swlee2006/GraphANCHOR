@@ -13,6 +13,14 @@ from stable_qwen import atomic_json,fingerprint
 
 
 class PreparationTests(unittest.TestCase):
+    def test_knowledge_type_alias_does_not_break_question_planning(self):
+        target=dict(id='paper',event_id='event',quote='Point mutations change enzyme activity.')
+        row=dict(target='paper',anchor='Point mutations',type='property',label='Mutation effects',intent='property',question='단백질 기능에 어떤 영향을 주는가?',terms=['point mutation protein function'])
+        result=validate_plan(dict(requirements=[row]),[target])[0]
+        self.assertEqual(result['intent'],'what')
+        self.assertEqual(result['type'],'property')
+        self.assertNotIn('status',result)  # normalization cannot assert evidence
+
     def pair(self):
         return dict(id='source-bound-pair',target=dict(quote='An enzyme cleaves DNA at complementary sites.'),requirement=dict(intent='what'),sentences=['DNA has two strands.','The bases pair complementarily.','RNA is single stranded.'])
 
@@ -137,6 +145,19 @@ class PreparationTests(unittest.TestCase):
             report=dict(requirements=[],counts={},targets=targets,version=VERSION,prompt_key=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]),source_key=fingerprint(targets),textbook_sha256='book')
             atomic_json(Path(tmp)/'analysis/prepared_background/report.json',report)
             self.assertTrue(read_prepared(tmp))
+
+    def test_final_source_review_narrows_supplement_without_changing_raw_base(self):
+        targets=[dict(id='t',quote='Exact source.')]
+        row=dict(id='r',target='t',status='confirmed',intent='how',knowledge_type='mechanism',source=dict(quote='Different system evidence.'))
+        report=dict(requirements=[],counts={},targets=targets,version=VERSION,prompt_key=fingerprint([PLAN,TRIAGE,DETAIL,VERIFY,BUNDLE_PROMPT_KEY]),source_key=fingerprint(targets),textbook_sha256='book')
+        with tempfile.TemporaryDirectory() as tmp,patch('prepared_background.initial_targets',return_value=(targets,{})),patch('prepared_background.digest',return_value='book'),patch('reading_foundations.merge',return_value=dict(report,requirements=[row])),patch('background_gap_repair.merge',side_effect=lambda run,value:value):
+            atomic_json(Path(tmp)/'analysis/prepared_background/report.json',report)
+            atomic_json(Path(tmp)/'analysis/reading_preparation_review/editorial_reviews.json',dict(reviews=[dict(evidence_key=fingerprint(row),reject=True,reason='This source describes a different scientific system.')]))
+            served=read_prepared(tmp)
+            self.assertEqual(served['requirements'][0]['status'],'needs_review')
+            self.assertEqual(served['counts']['confirmed'],0)
+            self.assertEqual(read_prepared(tmp,include_enrichment=False)['requirements'],[])
+            self.assertEqual(row['status'],'confirmed')
 
     def test_old_targets_are_reused_only_when_their_actual_context_is_unchanged(self):
         from prepared_background import target_record,saved_targets_match

@@ -37,7 +37,7 @@ window.GraphAnchorReadingOverlay=(()=>{
         }
         parts.push({claim:claim.event_id,event:claim.event_id,text:r.label,whole:false,role:'background_requirement',types:[r.knowledge_type],conceptIds:concepts,edgeIds:[],anchored:concepts.length>0,
           partialScope:r.status==='partial'||(r.scope==='general_principle'&&r.relation!=='defines'),intent:r.intent,function:r.relation,
-          preparationId:r.id,source:r.source,explanation:r.explanation,limitation:r.limitation});
+          preparationId:r.id,targetSpan:r.target_span,relatedPreparationIds:[r.id],source:r.source,explanation:r.explanation,limitation:r.limitation});
       }
       for(const row of unit.coverage.covered||[])for(const part of row.target_parts||[]){
         const event=events.get(part.event_id);
@@ -62,7 +62,19 @@ window.GraphAnchorReadingOverlay=(()=>{
       if(usage.length&&usage.every(e=>roleEdges.has(e.id)))nodeIds.add(node.id);
       if(usage.length&&usage.every(e=>facetEvents.get(node.id)?.has(e.event_id)))facetNodeIds.add(node.id);
     }
-    return {edgeIds,nodeIds,facetNodeIds,wholeEvents,parts,claims,reviewed:claims.filter(c=>c.reviewed).length,pending:claims.filter(c=>!c.reviewed).length};
+    // One visual location for the same exact reviewed aspect, regardless of
+    // how many books cite it. All original questions remain in the inspector.
+    const displayParts=[],unmapped=new Map();
+    for(const part of parts){
+      if(part.role==='background_requirement'&&!part.conceptIds.length){
+        const key=[part.claim,part.targetSpan,part.intent,part.function,[...part.types].sort().join(',')].join('|');
+        const previous=unmapped.get(key);
+        if(previous){previous.relatedPreparationIds.push(...part.relatedPreparationIds);previous.partialScope=previous.partialScope||part.partialScope;continue;}
+        unmapped.set(key,part);
+      }
+      displayParts.push(part);
+    }
+    return {edgeIds,nodeIds,facetNodeIds,wholeEvents,parts:displayParts,claims,reviewed:claims.filter(c=>c.reviewed).length,pending:claims.filter(c=>!c.reviewed).length};
   }
   function clearSupportSlots(cy,claims){
     const slots=cy.nodes().filter(n=>n.data('kind')==='support-space');
@@ -70,12 +82,15 @@ window.GraphAnchorReadingOverlay=(()=>{
     const occupied=cy.nodes().filter(n=>n.data('kind')!=='support-space').map(n=>n.boundingBox({includeLabels:true}));
     const intersects=(a,b)=>a.x1<b.x2+12&&a.x2>b.x1-12&&a.y1<b.y2+12&&a.y2>b.y1-12;
     for(const slot of slots){
-      const original=slot.position(),half=46,box=p=>({x1:p.x-half,x2:p.x+half,y1:p.y-half,y2:p.y+half});
+      const ownClaim=claims.find(c=>c.event_id===slot.data('support_claim')),membersForPlacement=cy.nodes().filter(n=>ownClaim?.member_event_ids.includes(n.id()));
+      const placementBox=membersForPlacement.union(membersForPlacement.connectedEdges('[kind="argument"]').connectedNodes()).boundingBox({includeLabels:true});
+      const siblings=slots.filter(n=>n.data('support_claim')===slot.data('support_claim')),index=siblings.toArray().findIndex(n=>n.id()===slot.id());
+      const original={x:(placementBox.x1+placementBox.x2)/2+(index%3-1)*215,y:placementBox.y2+90+Math.floor(index/3)*100},box=p=>({x1:p.x-100,x2:p.x+100,y1:p.y-42,y2:p.y+42});
       const claim=claims.find(c=>c.event_id===slot.data('support_claim'));
       const members=cy.nodes().filter(n=>claim?.member_event_ids.includes(n.id()));
       const own=members.union(members.connectedEdges('[kind="argument"]').connectedNodes()).union(slot).boundingBox({includeLabels:true});
       const candidates=[original];
-      for(let ring=1;ring<=24;ring++)for(let x=-ring;x<=ring;x++)for(let y=-ring;y<=ring;y++)if(Math.max(Math.abs(x),Math.abs(y))===ring)candidates.push({x:original.x+x*110,y:original.y+y*110});
+      for(let ring=1;ring<=24;ring++)for(let x=-ring;x<=ring;x++)for(let y=-ring;y<=ring;y++)if(Math.max(Math.abs(x),Math.abs(y))===ring)candidates.push({x:original.x+x*215,y:original.y+y*100});
       const ownGroup=groups.find(g=>g.claim===claim?.event_id);
       const corners=b=>[{x:b.x1-40,y:b.y1-40},{x:b.x2+40,y:b.y1-40},{x:b.x2+40,y:b.y2+40},{x:b.x1-40,y:b.y2+40}];
       const ownPoints=ownGroup?.nodes.filter(n=>n.id()!==slot.id()).map(n=>corners(n.boundingBox({includeLabels:true}))).flat()||[];
@@ -87,7 +102,7 @@ window.GraphAnchorReadingOverlay=(()=>{
   }
   function packClusters(cy,claims,relations=[]){
     const groups=claims.map((c,i)=>{const events=cy.nodes().filter(n=>c.member_event_ids.includes(n.id()));
-      return {order:i,nodes:events.union(events.connectedEdges('[kind="argument"]').connectedNodes()).union(cy.nodes().filter(n=>n.data('kind')==='support-space'&&n.data('support_claim')===c.event_id))};});
+      return {order:i,nodes:events.union(events.connectedEdges('[kind="argument"]').connectedNodes())};});
     const components=[];
     for(const group of groups){
       const matches=components.filter(c=>c.nodes.intersection(group.nodes).length);
@@ -95,9 +110,10 @@ window.GraphAnchorReadingOverlay=(()=>{
       for(const match of matches){merged.order=Math.min(merged.order,match.order);merged.nodes=merged.nodes.union(match.nodes);components.splice(components.indexOf(match),1);}
       components.push(merged);
     }
+    const stages={background:0,method:1,other:1,result:2,contribution:3,conclusion:3};
     for(const component of components){
       if(!window.dagre?.graphlib)continue;
-      const graph=new dagre.graphlib.Graph().setGraph({rankdir:'LR',nodesep:24,ranksep:26,marginx:10,marginy:10}).setDefaultEdgeLabel(()=>({}));
+      const graph=new dagre.graphlib.Graph().setGraph({rankdir:'TB',nodesep:42,ranksep:64,marginx:10,marginy:10}).setDefaultEdgeLabel(()=>({}));
       const offsets=new Map();component.nodes.forEach(n=>{const b=n.boundingBox({includeLabels:true});offsets.set(n.id(),{x:(b.x1+b.x2)/2-n.position('x'),y:(b.y1+b.y2)/2-n.position('y')});graph.setNode(n.id(),{width:b.w+16,height:b.h+16});});
       component.nodes.connectedEdges('[kind="argument"]').forEach(e=>{if(graph.hasNode(e.source().id())&&graph.hasNode(e.target().id()))graph.setEdge(e.source().id(),e.target().id());});
       for(const r of relations){
@@ -106,15 +122,17 @@ window.GraphAnchorReadingOverlay=(()=>{
         if(!left||!right||!graph.hasNode(left)||!graph.hasNode(right))continue;
         const [source,target]=r.direction==='right_to_left'?[right,left]:[left,right];graph.setEdge(source,target,{weight:r.prominence==='main'?3:1,minlen:1});
       }
+      const byStage=new Map();
+      for(const claim of claims){const role=stages[claim.selection_basis?.content_role?.primary];if(role===undefined)continue;
+        const ids=claim.member_event_ids.filter(id=>graph.hasNode(id));if(!ids.length)continue;
+        const row=byStage.get(role)||[];row.push(...ids);byStage.set(role,row);
+      }
+      const ordered=[...byStage.keys()].sort();
+      ordered.forEach(stage=>graph.setNode('layout:stage:'+stage,{width:1,height:1}));
+      ordered.forEach((stage,i)=>{const anchor='layout:stage:'+stage,next=ordered[i+1];
+        for(const id of byStage.get(stage)){graph.setEdge(anchor,id,{weight:8,minlen:1});if(next!==undefined)graph.setEdge(id,'layout:stage:'+next,{weight:8,minlen:1});}
+      });
       dagre.layout(graph);component.nodes.forEach(n=>{const p=graph.node(n.id()),o=offsets.get(n.id());n.position({x:p.x-o.x,y:p.y-o.y});});
-    }
-    // Unconnected background facets should form a compact patch beneath their
-    // own sentence, not a long artificial Dagre column beside the real graph.
-    for(const group of groups){
-      const slots=group.nodes.filter(n=>n.data('kind')==='support-space'),content=group.nodes.difference(slots);
-      if(!slots.length||!content.length)continue;
-      const b=content.boundingBox({includeLabels:true}),columns=Math.min(3,Math.ceil(Math.sqrt(slots.length))),step=112;
-      slots.forEach((n,i)=>n.position({x:(b.x1+b.x2)/2+(i%columns-(columns-1)/2)*step,y:b.y2+80+Math.floor(i/columns)*step}));
     }
     const membership=groups.map(g=>components.findIndex(c=>c.nodes.intersection(g.nodes).length));
     // Within a connected component A may share with B and B with C while A and
@@ -138,7 +156,10 @@ window.GraphAnchorReadingOverlay=(()=>{
       const moves=new Map();let collisions=0;
       for(let i=0;i<groups.length;i++)for(let j=0;j<i;j++){
         if(membership[i]!==membership[j]||groups[i].nodes.intersection(groups[j].nodes).length)continue;
-        const delta=translation(polygons[i],polygons[j]);if(!delta)continue;collisions++;
+        const overlap=translation(polygons[i],polygons[j]);if(!overlap)continue;collisions++;
+        const ax=polygons[i].map(p=>p.x),bx=polygons[j].map(p=>p.x),sign=(Math.min(...ax)+Math.max(...ax))>=(Math.min(...bx)+Math.max(...bx))?1:-1;
+        const depth=sign>0?Math.max(...bx)-Math.min(...ax)+28:Math.max(...ax)-Math.min(...bx)+28;
+        const delta={x:sign*depth,y:0,depth};
         const scale=Math.min(1,30/Math.max(delta.depth,1));
         for(const [group,sign] of [[groups[i],1],[groups[j],-1]])group.nodes.forEach(n=>{const m=moves.get(n.id())||{x:0,y:0,count:0};m.x+=sign*delta.x*.52*scale;m.y+=sign*delta.y*.52*scale;m.count++;moves.set(n.id(),m);});
       }
@@ -150,13 +171,36 @@ window.GraphAnchorReadingOverlay=(()=>{
       const x1=Math.min(...polygons.map(p=>p.x)),x2=Math.max(...polygons.map(p=>p.x)),y1=Math.min(...polygons.map(p=>p.y)),y2=Math.max(...polygons.map(p=>p.y));
       return {...c,box:{x1,x2,y1,y2,w:x2-x1,h:y2-y1}};
     });
-    if(parts.length<2){clearSupportSlots(cy,claims);return {components:parts.length,separationPasses,relations:relations.filter(r=>r.direction!=='none').length,policy:relations.length?'reviewed_relations_within_shared_node_component':'shared_node_component_preserved'};}
+    if(parts.length<2&&!claims.some(c=>c.selection_basis?.content_role)){clearSupportSlots(cy,claims);return {components:parts.length,separationPasses,relations:relations.filter(r=>r.direction!=='none').length,policy:relations.length?'reviewed_relations_within_shared_node_component':'shared_node_component_preserved'};}
     const peerEdges=[];
     for(const r of relations){
       if(['none','same_claim','contrasts'].includes(r.type))continue;
       const left=claims.find(c=>c.proposition_id===r.left),right=claims.find(c=>c.proposition_id===r.right);
       const a=left&&parts.findIndex(p=>p.nodes.some(n=>n.id()===left.member_event_ids[0])),b=right&&parts.findIndex(p=>p.nodes.some(n=>n.id()===right.member_event_ids[0]));
       if(a>=0&&b>=0&&a!==b)peerEdges.push({a,b,r});
+    }
+    // Pack whole shared-node components. Never average the locations of one
+    // concept across independent sentence layouts, or turn predicate flow into a ring.
+    if(window.dagre?.graphlib&&claims.some(c=>c.selection_basis?.content_role?.primary in stages)){
+      const gap=140,heights=new Map(),blocks=parts.map((part,i)=>{
+        const roles=claims.filter(c=>c.member_event_ids.some(id=>part.nodes.some(n=>n.id()===id))).map(c=>stages[c.selection_basis?.content_role?.primary]??1);
+        const start=Math.min(...roles),end=Math.max(...roles),perStage=part.box.h/(end-start+1);
+        for(let stage=start;stage<=end;stage++)heights.set(stage,Math.max(heights.get(stage)||0,perStage));
+        return {part,i,start,end};
+      }).sort((a,b)=>a.start-b.start||b.end-a.end||a.i-b.i);
+      const lanes=[];
+      for(const block of blocks){let lane=lanes.find(l=>l.blocks.every(b=>block.end<b.start||block.start>b.end));
+        if(!lane){lane={blocks:[],width:0};lanes.push(lane);}lane.blocks.push(block);lane.width=Math.max(lane.width,block.part.box.w);
+      }
+      const tops=new Map();let y=0;
+      for(const [stage,height] of [...heights].sort((a,b)=>a[0]-b[0])){tops.set(stage,y);y+=height+gap;}
+      let x=0;
+      cy.batch(()=>{for(const lane of lanes){for(const block of lane.blocks){const {part,start,end}=block;
+        const available=tops.get(end)+heights.get(end)-tops.get(start),dx=x+(lane.width-part.box.w)/2-part.box.x1,dy=tops.get(start)+(available-part.box.h)/2-part.box.y1;
+        part.nodes.forEach(n=>n.position({x:n.position('x')+dx,y:n.position('y')+dy}));
+      }x+=lane.width+gap;}});
+      clearSupportSlots(cy,claims);
+      return {components:parts.length,separationPasses,direction:'TB',relations:relations.length,policy:'shared_concepts_directed_predicate_layout',stages:[...heights.keys()].sort(),columns:lanes.length};
     }
     if(peerEdges.length&&window.dagre?.graphlib){
       const choices=[];
@@ -217,5 +261,5 @@ window.GraphAnchorReadingOverlay=(()=>{
     let start=mid(points[points.length-1],points[0]);context.beginPath();context.moveTo(start.x,start.y);
     points.forEach((p,i)=>{const end=mid(p,points[(i+1)%points.length]);context.quadraticCurveTo(p.x,p.y,end.x,end.y);});context.closePath();
   }
-  return Object.freeze({project,hull,region,outline,packClusters,intersects});
+  return Object.freeze({project,hull,region,outline,packClusters,placeSupportSlots:clearSupportSlots,intersects});
 })();

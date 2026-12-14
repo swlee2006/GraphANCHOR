@@ -11,7 +11,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from fastapi.testclient import TestClient
 from demo_api import create_app
-from native_document_pipeline import pipeline
+from native_document_pipeline import pipeline as native_pipeline
+def pipeline(args):
+    with patch("execution_protocol.write_protocol",return_value={}),patch("execution_protocol.cache_allowed",return_value=False):return native_pipeline(args)
 
 
 class ReadinessApiTests(unittest.TestCase):

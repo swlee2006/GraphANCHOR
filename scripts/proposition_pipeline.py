@@ -195,7 +195,7 @@ def build(bundle, output, provider="syntax", model=None, full_paper=False):
         if full_paper:
             scoped_base=[u for u in units if u["source"]=="base"]
             scoped_binding=bindings.get("base")
-            from run_demo_pipeline import extract_blocks
+            from pdf_blocks import extract_blocks
             from paper_structure import structure_paper
             units=[];bindings={}
             for source,key in (("paper","paper_pdf"),("base","textbook_pdf")):

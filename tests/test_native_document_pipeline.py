@@ -12,7 +12,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from kg_bundle import write_json
 from document_flow import SUMMARY_SYSTEM, SECTION_SYSTEM, RELATION_SYSTEM, GROUP_SYSTEM
-from native_document_pipeline import pipeline
+from native_document_pipeline import pipeline as native_pipeline
+def pipeline(args):
+    with patch("execution_protocol.write_protocol",return_value={}),patch("execution_protocol.cache_allowed",return_value=False):return native_pipeline(args)
 from paper_readiness import snapshot
 
 
@@ -58,7 +60,7 @@ class NativePipelineTests(unittest.TestCase):
             run=Path(tmp);(run/'inputs').mkdir();(run/'inputs/textbook.pdf').write_bytes(b'fixture')
             with patch('prepared_background.execute',side_effect=ValueError('unsupported catalog')),patch('shared_textbook_background.execute') as legacy,patch('shared_textbook_background.prepare_initial_map') as extra:
                 prepare_textbook(run,lambda name,action:action())
-            legacy.assert_called_once_with(run,review_all=False);extra.assert_called_once_with(run)
+            legacy.assert_not_called();extra.assert_not_called()
             status=json.loads((run/'analysis/prepared_background/unavailable.json').read_text())
             self.assertEqual(status['policy'],'background_unassessed_not_absent')
 

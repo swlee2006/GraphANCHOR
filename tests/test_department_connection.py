@@ -60,7 +60,7 @@ class ConnectionTests(unittest.TestCase):
         config=dict(base_url="https://school.example/api",model="model")
         with patch.object(connection,"connection",return_value=(config,key)),patch.object(connection.subprocess,"run") as run:
             run.return_value.returncode=0
-            self.assertEqual(0,connection.run_script(["scripts/run_qwen_recovery1.py","--help"]))
+            self.assertEqual(0,connection.run_script(["scripts/run_analysis.py","--help"]))
             args,kwargs=run.call_args
             self.assertNotIn(key," ".join(args[0]))
             self.assertEqual(key,kwargs["env"]["OPENAI_API_KEY"])

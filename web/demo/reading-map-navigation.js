@@ -1,7 +1,13 @@
 "use strict";
 
+// Retired presentation bookmarks now open the normal reading workspace.
+document.body.classList.remove('reading-presentation');
+const normalReadingURL=new URL(location.href);if(normalReadingURL.searchParams.has('presentation')){normalReadingURL.searchParams.delete('presentation');history.replaceState(null,'',normalReadingURL);}
+const readingCaption=el('p','파란색은 확인된 배경 설명의 위치이며, 면적은 준비도 점수가 아닙니다. 같은 개념을 공유하는 문장 영역은 서로 겹칩니다.','reading-map-caption');eventBody.after(readingCaption);
+
 // Semantic zoom changes text only; the shared graph keeps its node identities and positions.
 function readingMapDetailsVisible(cy){
+  if(eventUI.focusClaim)return true;
   const overview=cy.scratch('readingOverviewZoom')||Math.min(cy.width()/Math.max(1,cy.nodes().boundingBox().w),cy.height()/Math.max(1,cy.nodes().boundingBox().h));
   return cy.zoom()>overview*1.35;
 }
@@ -88,7 +94,7 @@ function sharedComparisonSources(){
   const selected=eventUI.result?.claims.find(c=>c.event_id===eventUI.focusClaim),ids=new Set(selected?[selected.proposition_id]:(eventUI.result?.claims||[]).map(c=>c.proposition_id)),out=new Map();
   for(const unit of readingSupport.value?.knowledge||[]){if(!ids.has(unit.id))continue;
     for(const r of unit.preparation||[]){if(!['confirmed','partial'].includes(r.status)||r.not_for_preparation)continue;
-      for(const source of r.sources||[r.source]){if(!source?.quote)continue;const key=source.id+'|'+source.pdf_page;const old=out.get(key);if(old){old.questions.add(r.question);continue;}out.set(key,{...source,questions:new Set([r.question])});}
+      for(const source of r.sources||[r.source]){if(!source?.quote)continue;const key=[source.textbook?.id||source.source,source.textbook?.page||source.pdf_page,source.quote.normalize('NFKC').replace(/\s+/g,' ').trim()].join('|');const old=out.get(key);if(old){old.questions.add(r.question);old.sourceIds.add(source.id);continue;}out.set(key,{...source,sourceIds:new Set([source.id]),questions:new Set([r.question])});}
     }
   }
   return [...out.values()];
@@ -115,7 +121,7 @@ function renderComparisonReadingSources(){
       if(!group.location.chapter)return;textbookMapUI.chapter=id;textbookMapUI.section=group.location.section?.id||null;redrawTextbookMap();renderComparisonReadingSources();
       document.querySelector(`[data-chapter-id="${id}"]`)?.scrollIntoView({block:'nearest'});
     };entry.append(locate);
-    for(const source of group.sources){const card=el('article',undefined,'comparison-reading-source');card.dataset.sourceId=source.id;card.append(el('p',[...source.questions].map(q=>'Q. '+q).join('\n')));
+    for(const source of group.sources){const card=el('article',undefined,'comparison-reading-source');card.dataset.sourceId=source.id;card.dataset.sourceIds=[...source.sourceIds].join('|');card.append(el('p',[...source.questions].map(q=>'Q. '+q).join('\n')));
       card.append(compactSourceEvidence(source,0,false));
       const location=comparisonSourceLocation(source,map);
       if(location.chapter){const locate=readingIcon('map-pin','이 근거의 목차·지식 지도에서 보기',()=>{textbookMapUI.chapter=location.chapter.id;textbookMapUI.section=location.section?.id||null;redrawTextbookMap();renderComparisonReadingSources();});locate.classList.add('comparison-source-location');card.append(locate);}
@@ -147,9 +153,9 @@ function mountSharedReadingComparison(){
   pane.querySelector('header button').onclick=()=>{clearConceptFocus();fitReadingRegions(eventUI.result.claims);eventUI.paintClaimAreas?.();renderComparisonReadingSources();};
   if(eventCanvas.parentNode!==host){host.replaceChildren();moveReadingCanvas(host);sharedReadingComparison.active=true;sharedReadingComparison.run=state.run;eventCanvas.dataset.context='comparison';}
   let tools=pane.querySelector('.comparison-reading-tools');
-  if(!tools){tools=el('div',undefined,'comparison-reading-tools');const overlay=el('button','교과서 설명','secondary');overlay.id='comparison-paper-overlay';overlay.onclick=()=>{supportOverlay.click();overlay.setAttribute('aria-pressed',String(readingSupport.overlay));eventUI.cy?.scratch('updateReadingNavigation')?.();};
-    const back=el('button','읽기 지도로 돌아가기','secondary');back.onclick=returnToSharedReading;tools.append(overlay,back);host.before(tools);}
-  tools.querySelector('#comparison-paper-overlay').setAttribute('aria-pressed',String(readingSupport.overlay));
+  if(!tools){tools=el('div',undefined,'comparison-reading-tools');const overlay=el('input');overlay.type='checkbox';overlay.id='comparison-paper-overlay';const option=el('label',undefined,'reading-display-option');option.append(overlay,el('span','교과서 설명 겹쳐 보기'));overlay.onchange=()=>{if(overlay.checked!==readingSupport.overlay)supportOverlay.click();eventUI.cy?.scratch('updateReadingNavigation')?.();};
+    const back=el('button','읽기 지도로 돌아가기','secondary');back.onclick=returnToSharedReading;tools.append(option,back);host.before(tools);}
+  tools.querySelector('#comparison-paper-overlay').checked=readingSupport.overlay;
   $('graph-counts').textContent='읽기 지도와 동일한 논문 그래프';$('view-status').textContent='파랑은 확인된 설명 범위를 나타냅니다.';document.querySelector('.focus-caution').textContent='문장 사이 관계는 검토된 설명·뒷받침 관계이며 학습 순서 판정은 아닙니다.';
   state.cy=eventUI.cy;eventUI.cy.resize();
   const location=sharedReadingComparison.sourceLocation;if(location?.run===state.run&&location.claim===eventUI.focusClaim){textbookMapUI.chapter=location.chapter;textbookMapUI.section=location.section;redrawTextbookMap();}
@@ -208,13 +214,14 @@ function applyReadingSupportLocation(){
 function highlightReadingSupportLocation(){
   const location=sharedReadingComparison.sourceLocation;
   if(!location||location.run!==state.run||location.claim!==eventUI.focusClaim)return;
-  const card=[...document.querySelectorAll('.comparison-reading-source')].find(c=>c.dataset.sourceId===location.source.id);
+  const card=[...document.querySelectorAll('.comparison-reading-source')].find(c=>c.dataset.sourceId===location.source.id||c.dataset.sourceIds?.split('|').includes(location.source.id));
   if(card){card.dataset.selected='true';card.closest('details').open=true;}
   const nav=document.querySelector('#focus-base .textbook-map-chapters'),selected=nav?.querySelector(`[data-section-id="${location.section}"]`)||nav?.querySelector(`[data-chapter-id="${location.chapter}"]`);
   if(selected)nav.scrollTop+=selected.getBoundingClientRect().top-nav.getBoundingClientRect().top-60;
 }
 
 function openReadingSupportInInspector(part){
+  if(part.relatedPreparationIds?.length>1)for(const item of eventDetails.querySelectorAll('[data-preparation-id]'))if(part.relatedPreparationIds.includes(item.dataset.preparationId)){let ancestor=item.parentElement;while(ancestor&&ancestor!==eventDetails){if(ancestor.tagName==='DETAILS')ancestor.open=true;ancestor=ancestor.parentElement;}}
   const sources=[...eventDetails.querySelectorAll('#reading-support-evidence .readiness-source')];
   const matches=node=>node.querySelector('blockquote')?.textContent===part.source.quote;
   let source=sources.find(node=>matches(node)&&node.closest('[data-preparation-id]')?.dataset.preparationId===part.preparationId)||sources.find(matches);
@@ -224,7 +231,7 @@ function openReadingSupportInInspector(part){
     document.getElementById('concept-selected-sentence')?.after(selected);source=selected.querySelector('.readiness-source');icons();
   }
   const item=source.closest('.readiness-preparation-item')||source;
-  for(let ancestor=item.parentElement;ancestor&&ancestor!==eventDetails;ancestor=ancestor.parentElement)if(ancestor.tagName==='DETAILS')ancestor.open=true;
+  for(let ancestor=source.parentElement;ancestor&&ancestor!==eventDetails;ancestor=ancestor.parentElement)if(ancestor.tagName==='DETAILS')ancestor.open=true;
   eventDetails.querySelectorAll('[data-reading-source-selected]').forEach(node=>node.removeAttribute('data-reading-source-selected'));
   source.dataset.readingSourceSelected='true';source.tabIndex=-1;
   requestAnimationFrame(()=>{

@@ -23,7 +23,7 @@ Each task contains a target claim, numbered target components from D, hypothesiz
 and candidate textbook units with numbered frames. Keywords retrieve candidates, not explanations.
 For each task distinguish precisely what can be explained and what cannot yet be explained.
 source_context is the original surrounding paper paragraph. Use it only to resolve what
-references such as 'the complementary strand' or 'prior testing' denote. Only target
+references and omitted subjects denote. Only target
 components may be marked covered; do not mark the context paragraph as explained.
 Definitions can explain a named term without explaining the result, mechanism or comparison.
 Different enzymes, reference strands, populations, methods and conditions cannot be equated.

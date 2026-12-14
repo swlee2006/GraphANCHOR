@@ -25,10 +25,10 @@ class GapRepairTests(unittest.TestCase):
     def test_genomic_size_example_is_not_plasmid_topology_evidence(self):
         from evidence_scope import scope_issue
         from reading_editorial import apply
-        row=dict(status='confirmed',anchor='cleaved the plasmid',source=dict(quote='Uncut genomic DNA is usually too large to run through the gel and forms a single large band at the top.'),explanation='절단되지 않은 DNA는 너무 커서 겔 상단에 하나의 큰 밴드를 형성한다.',bridge='이 패턴은 플라스미드 절단의 기준이다.')
+        row=dict(status='confirmed',anchor='cleaved the plasmid',source=dict(quote='Uncut genomic DNA is usually too large to run through the gel and forms a single large band at the top.'),explanation='절단되지 않은 DNA는 너무 커서 겔 상단에 하나의 큰 밴드를 형성한다.',bridge='이 패턴은 플라스미드 절단의 기준이다.',scope='different_scope')
         self.assertTrue(scope_issue(row))
         with tempfile.TemporaryDirectory() as tmp:self.assertEqual(apply(tmp,'background_gap_repair',[row])[0]['status'],'needs_review')
-        valid=dict(row,explanation='DNA 조각은 크기에 따라 이동 속도가 달라진다.',bridge='크기 분리 원리만 배경으로 사용하며 플라스미드 위상별 이동은 미확인이다.')
+        valid=dict(row,scope='general_principle',explanation='DNA 조각은 크기에 따라 이동 속도가 달라진다.',bridge='크기 분리 원리만 배경으로 사용하며 플라스미드 위상별 이동은 미확인이다.')
         self.assertIsNone(scope_issue(valid))
 
     def test_specific_phrase_channel_beats_ambiguous_bias_topic(self):

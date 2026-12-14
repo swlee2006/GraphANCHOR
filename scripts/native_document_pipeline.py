@@ -28,8 +28,10 @@ def analyze(run, stage, resume=False):
     if not (resume and event_pointer.is_file()):
         relative="events" if not (analysis/"events").exists() else "event_revisions/"+uuid.uuid4().hex
         output=analysis/relative
-        seed=None
-        if resume:
+        from learning_library import paper_response_seed
+        from execution_protocol import cache_allowed
+        seed=paper_response_seed(run) if cache_allowed(run) else None
+        if resume and cache_allowed(run):
             candidates=[analysis/"events/qwen_requests/none",*sorted((analysis/"event_revisions").glob('*/qwen_requests/none'),key=lambda p:p.stat().st_mtime)]
             seeds=[p for p in candidates if p.is_dir()]
             if seeds:seed=max(seeds,key=lambda p:(sum(json.loads(f.read_text(encoding='utf-8')).get('status')=='valid' for f in p.glob('*.response.json')),p.stat().st_mtime))
@@ -37,6 +39,9 @@ def analyze(run, stage, resume=False):
             analysis / "event_progress.json", counts["paper"], 0, "none", context_mode="off", full_document=True,seed_cache=seed,timeout=600))
         write_json(event_pointer, dict(directory=relative))
     write_json(analysis / "event_status.json", dict(status="complete", provider="qwen", preview_ready=True))
+    from learning_library import inherit_paper_reviews
+    from execution_protocol import cache_allowed
+    if cache_allowed(run):inherit_paper_reviews(run)
     try:
         from paper_content_roles import execute as prepare_roles
         stage("paper_content_roles",lambda:prepare_roles(run))
@@ -68,6 +73,8 @@ def analyze(run, stage, resume=False):
 def prepare_textbook(run,stage,resume=False):
     run=Path(run);analysis=run/"analysis"
     if (run / "inputs/textbook.pdf").is_file():
+        from learning_library import ensure_catalog
+        if (run/"inputs/textbook_sources.json").is_file():stage("library_catalog",lambda:ensure_catalog(run))
         from prepared_background import execute as prepare_background
         try:
             stage("prepared_background", lambda: prepare_background(run))
@@ -75,15 +82,6 @@ def prepare_textbook(run,stage,resume=False):
         except Exception as exc:
             atomic_json(analysis / "prepared_background/unavailable.json", dict(status="failed",
                 error_type=type(exc).__name__, policy="background_unassessed_not_absent"))
-            # Keep the established D/E path available when source-bound preparation fails.
-            from shared_textbook_background import execute, prepare_initial_map
-            try:
-                if not (resume and (analysis/"document_background/summary.json").is_file()):
-                    stage("shared_textbook_and_E", lambda: execute(run,review_all=False))
-                stage("initial_map_background", lambda: prepare_initial_map(run))
-            except Exception as fallback:
-                atomic_json(analysis / "document_background/unavailable.json", dict(status="failed",
-                    error_type=type(fallback).__name__, policy="background_unassessed_not_absent"))
         # Optional enrichment failure must not discard the completed original review.
         try:
             from prepared_background import read_prepared
@@ -101,10 +99,16 @@ def prepare_textbook(run,stage,resume=False):
                 (analysis/"background_gap_repair/unavailable.json").unlink(missing_ok=True)
             except Exception as exc:
                 atomic_json(analysis/"background_gap_repair/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="prior_verified_background_preserved"))
+            try:
+                from background_explanation_precision import execute as check_precision
+                stage("background_explanation_precision",lambda:check_precision(run))
+                (analysis/"background_explanation_precision/unavailable.json").unlink(missing_ok=True)
+            except Exception as exc:
+                atomic_json(analysis/"background_explanation_precision/unavailable.json",dict(status="failed",error_type=type(exc).__name__,policy="scope_check_incomplete_not_textbook_absence"))
 
 def pipeline(args):
     """Only uploads select this branch; it has no PURE environment requirement."""
-    from run_document_background import initialize
+    from document_inputs import initialize
     analysis = Path(args.output_dir).resolve()
     run = analysis.parent
     resume=getattr(args,"resume",False)
@@ -121,6 +125,14 @@ def pipeline(args):
         status=analysis/"pipeline_status.json"
         if status.is_file():atomic_json(analysis/"prior_attempts"/(str(time.time_ns())+".json"),json.loads(status.read_text(encoding="utf-8")))
     else:initialize(analysis, args.paper, args.textbook)
+    from execution_protocol import write_protocol
+    previous_protocol=json.loads((analysis/'execution_protocol.json').read_text()) if (analysis/'execution_protocol.json').is_file() else {}
+    protocol=write_protocol(run,getattr(args,"cache_policy","exact"),os.environ.get("GRAPHANCHOR_QWEN_THINKING","server_default"))
+    if resume and (analysis/'events_current.json').is_file():
+        from kg_bundle import digest
+        pointer=json.loads((analysis/'events_current.json').read_text())
+        protocol['resumed_paper_dependency']=dict(prior_protocol=previous_protocol,event_pointer=pointer,event_manifest_sha256=digest(analysis/pointer['directory']/'manifest.json'),policy='explicit resume retains existing paper extraction; cache off applies to new inference requests')
+        atomic_json(analysis/'execution_protocol.json',protocol)
     start = time.perf_counter()
     stages = []
     current = "preparing"
@@ -140,5 +152,5 @@ def pipeline(args):
             elapsed_seconds=round(time.perf_counter() - start, 3), execution_mode="native_whole_document"))
     except Exception as exc:
         write_json(analysis / "pipeline_status.json", dict(status="failed", stage=current, stages=stages,
-            error_type=type(exc).__name__, elapsed_seconds=round(time.perf_counter() - start, 3), execution_mode="native_whole_document"))
+            error_type=type(exc).__name__,failure_category="pdf_structure" if current=="fresh_pdf_structure" else "model_or_source_validation", elapsed_seconds=round(time.perf_counter() - start, 3), execution_mode="native_whole_document"))
         raise

@@ -41,4 +41,20 @@ python tests/verify_paper_readiness_browser.py --url "http://127.0.0.1:8765/kg?r
 
 GitHub Actions는 Python 3.10·3.11에서 설치와 공개 테스트를 실행하고 비밀정보 패턴을 검사합니다. API 키를 워크플로에 등록할 필요가 없습니다. 브라우저 실사례·유료 추론·실제 학생 평가는 CI 범위 밖입니다.
 
-저장된 실사례의 검색을 비교할 때는 원본을 다른 폴더로 복제하는 `scripts/refine_map_retrieval.py`를 사용합니다. `--source-root`와 별도의 `--output-root`가 필요하며 본인 모델 서버 연결이 있어야 합니다. `scripts/evaluate_reading_scenarios.py --before-url ... --after-url ...`는 문장의 실제 표시 텍스트로 선택해 이전/변경 화면, 근거 도달과 12개 확장 지도까지 기록합니다. 실제 학생의 수행 성공률로 보고하지 마세요.
+## Reproducible evidence evaluation
+
+`python scripts/run_analysis.py --paper PAPER.pdf --textbook BOOK.pdf --output-dir outputs/RUN_ID/analysis --cache-policy off` runs the same pipeline as uploads. Use the configured connection wrapper when credentials are in the OS vault.
+
+Every run saves `analysis/execution_protocol.json`: source hashes, requested model ID, prompt hashes, code hashes, generation settings and cache policy. The served model is checked per request. The provider may change weights behind an unchanged model ID; these records cannot establish a weight-level revision.
+
+`compare_textbooks.py --manifest INPUT.json --paper-run PAPER_RUN --output-root outputs/comparison/web_fixture --cache-policy off` holds one paper extraction and selection fixed while freshly analyzing the chosen books. The manifest contains `paper_title`, a `books` mapping of `{path,title,course}`, and `cases` containing `{name,books,scenario}`. This explicit frozen dependency is recorded separately from inference caches. Deterministic PDF catalogs/indexes can be reused with matching source identity.
+
+`evaluate_reading_evidence.py prepare --manifest RUNS.json --output EVIDENCE.json` accepts an array of `{name,run}` records (optional `snapshot` path for an immutable previous report). It audits positive citations, target locators and saved sentence indices and groups exact duplicate records.
+
+`evaluate_reading_evidence.py judge --input EVIDENCE.json --output JUDGMENTS.json` records fresh content judgments, three judgments on a deterministic sample, Cohen’s κ and a same-model direct-answer comparison using identical excerpts. The two presentation orders must agree for a consistent preference. These are diagnostics with model-family bias, not expert gold or student outcomes.
+
+Optional `factcg --input EVIDENCE.json --judgments JUDGMENTS.json --model-path LOCAL_CHECKPOINT --output FACTS.json` uses FactCG in an isolated environment with PyTorch and Transformers. Pin the model revision separately. Its English entailment score evaluates a logged translation of the explanation; it cannot measure learning usefulness or validate the blue locator. Inspect disagreement and translation errors rather than reporting the thresholded score as accuracy. Research evaluators are never invoked in normal browsing.
+
+Retrieval recall requires independently judged relevance labels. Candidate retention, citation matches and number of explanations are not recall, reading readiness, or evidence of learning benefit. User testing remains necessary.
+
+`refine_background.py --run RUN --phase gaps --cache-policy off` revisits unanswered foundations without rerunning paper extraction. `--phase all` reruns textbook preparation. Prior reports and the paper dependency remain recorded. `recover_native_D.py --run RUN` can publish a separate revision when a stored response's source facts validate after withholding an invalid type mapping; it does not call a model or invent scientific spans.

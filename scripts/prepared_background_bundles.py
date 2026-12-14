@@ -19,11 +19,9 @@ paper proposition, not an extra textbook. Return one JSON object {"reviews":[{
 target_span MUST equal supplied target_anchor exactly; do not copy a phrase from CONTEXT or the question. It locates the background question and does not prove the whole target assertion.
 Select evidence from at least TWO sources. Keep their citations separate. A comparison derived
 by reading two statements together is not a verbatim comparison asserted in either passage.
-If those statements define storage/consolidation and retrieval separately, comparing their stated
-roles can be legitimate without proving a drug/testing effect. Do not identify an abstract memory
-model with biological consolidation. Use 기억 공고화 and 중앙 집행기. Do not equate a textbook retrieval classification with an experimental learning manipulation.
-Never invent a target condition, control group or comparison absent from TARGET/CONTEXT. Different RNA/DNA systems
-can be contrasted by their explicitly stated objects; do not substitute mechanisms between them.
+Compare only the expressly stated roles and objects. Shared terminology cannot transfer a
+mechanism across different scientific systems or settings. Never invent a target condition,
+control group, comparison, cause or procedure absent from the supplied evidence.
 Clear means the BACKGROUND comparison is answered, not that the paper's new claim is proven.
 Partial requires an actual missing comparison aspect; review if the bridge is only an analogy.
 Do not supply missing definitions, causal links or scientific facts from outside these sources.'''

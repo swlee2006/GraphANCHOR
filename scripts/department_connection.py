@@ -70,12 +70,12 @@ def configure():
     if not sys.stdin.isatty():raise RuntimeError("Run configure in your own interactive terminal")
     storage=storage_name()
     print("API key is hidden and stored only in "+storage+". Do not paste it into chat.")
-    url=validate_url(input("Model API base URL: ") or DEFAULT_URL)
+    url=validate_url(input("OpenAI-compatible API base URL: "))
     if urlsplit(url).scheme=="http":
         print("WARNING: HTTP does not encrypt the key in transit. Use HTTPS if your department supports it.")
         if input("Use this course HTTP endpoint on the approved network? [y/N]: ").strip().lower()!="y":
             raise RuntimeError("Cancelled; ask the department for its HTTPS endpoint")
-    secret=getpass.getpass("Model API key (hidden): ").strip()
+    secret=getpass.getpass("Department API key (hidden): ").strip()
     if not secret:raise ValueError("Empty key")
     with make_client(dict(base_url=url),secret) as client:
         ids=[m.id for m in client.models.list().data]

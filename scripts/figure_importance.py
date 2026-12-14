@@ -21,7 +21,7 @@ def normalized(text):
 @lru_cache(maxsize=12)
 def _extract(path,mtime,size):
     from paper_structure import structure_paper
-    from run_demo_pipeline import extract_blocks
+    from pdf_blocks import extract_blocks
     blocks,_=extract_blocks(Path(path));structure=structure_paper(Path(path),blocks)
     figures=inventory(structure,digest(path));available={f['id'] for f in figures if f['kind']=='figure'};evidence=[]
     for f in figures:
