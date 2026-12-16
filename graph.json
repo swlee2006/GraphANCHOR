@@ -1,0 +1,884 @@
+{
+  "format": "graphanchor-static-graph",
+  "format_version": 1,
+  "meta": {
+    "paper_name": "Clustering for Protein Representation Learning · CVPR 2024",
+    "textbook_name": "Campbell Biology, 12판"
+  },
+  "claims": [
+    {
+      "event_id": "event_6161f040a22c92fa5e78",
+      "proposition_id": "claim_2e1278d47e4fd9272abc",
+      "number": 1,
+      "member_event_ids": [
+        "event_8fbb9dee77aa29b1e5a2",
+        "event_6161f040a22c92fa5e78"
+      ],
+      "short_label": "아미노산마다 구조와 기능에 기여하는 정도가 다르다",
+      "summary": "단백질을 구성하는 모든 아미노산이 모양과 기능에 같은 정도로 관여하는 것은 아니다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "분야 배경",
+          "primary": "background"
+        }
+      }
+    },
+    {
+      "event_id": "event_ae6d7460d541d9dc6454",
+      "proposition_id": "claim_ea3286171efa6933cc1f",
+      "number": 2,
+      "member_event_ids": [
+        "event_ba4f9e120c856fbcb22e",
+        "event_ae6d7460d541d9dc6454"
+      ],
+      "short_label": "단백질을 그래프로 나타낸다",
+      "summary": "논문은 각 아미노산을 노드로 두고, 서열상 이웃이거나 입체 구조에서 가까운 아미노산을 연결한다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "연구 방법",
+          "primary": "method"
+        }
+      }
+    },
+    {
+      "event_id": "event_6b3bdf45ac0fb5d523cc",
+      "proposition_id": "claim_7282b487114244594298",
+      "number": 3,
+      "member_event_ids": [
+        "event_6b3bdf45ac0fb5d523cc"
+      ],
+      "short_label": "서열과 공간적 위치로 아미노산을 묶는다",
+      "summary": "논문의 첫 단계에서는 서열과 입체 구조에서의 위치를 함께 고려해 아미노산을 군집으로 묶는다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "연구 방법",
+          "primary": "method"
+        }
+      }
+    },
+    {
+      "event_id": "event_5fade0f9c399666287c0",
+      "proposition_id": "claim_ae59774c838f8cda20ad",
+      "number": 4,
+      "member_event_ids": [
+        "event_5fade0f9c399666287c0",
+        "event_68d73d4a1d0552dbc465"
+      ],
+      "short_label": "군집을 대표 노드로 요약한다",
+      "summary": "같은 군집 안의 정보를 모아 대표 아미노산 하나로 표현한다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "연구 방법",
+          "primary": "method"
+        }
+      }
+    },
+    {
+      "event_id": "event_2d50236589ed51dc4424",
+      "proposition_id": "claim_c56ff7d89fc8fb3b6b04",
+      "number": 5,
+      "member_event_ids": [
+        "event_2d50236589ed51dc4424",
+        "event_4982e095eaef59a14732"
+      ],
+      "short_label": "점수가 높은 군집을 다음 반복에 사용한다",
+      "summary": "그래프 신경망으로 군집에 점수를 매긴 뒤, 점수가 높은 군집의 대표 노드를 다음 반복에 넘긴다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "연구 방법",
+          "primary": "method"
+        }
+      }
+    },
+    {
+      "event_id": "event_0cecb89f812b27273688",
+      "proposition_id": "claim_8629fbc801f31ce8ab10",
+      "number": 6,
+      "member_event_ids": [
+        "event_7da06e5e526cb1f0b45f",
+        "event_2222da7c19221ffc3d22",
+        "event_0cecb89f812b27273688"
+      ],
+      "short_label": "단백질 접힘 분류에서 기존 방법과 비교한다",
+      "summary": "저자들은 단백질 접힘 평가에서 제안 방법이 비교한 세 모델보다 높은 성능을 보였다고 보고한다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "실험·관찰 결과",
+          "primary": "result"
+        }
+      }
+    },
+    {
+      "event_id": "event_d1c87a87a3e9feb66939",
+      "proposition_id": "claim_88ea3d64a0ec95672bad",
+      "number": 7,
+      "member_event_ids": [
+        "event_d1c87a87a3e9feb66939"
+      ],
+      "short_label": "단백질 표현을 위한 신경망 군집화 방법을 제안한다",
+      "summary": "저자들은 아미노산을 묶고 대표를 고르는 과정을 반복해 단백질 표현을 학습하는 방법을 제안한다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "새로운 기여",
+          "primary": "contribution"
+        }
+      }
+    },
+    {
+      "event_id": "event_de00850d9a3f22e5e6ee",
+      "proposition_id": "claim_93de4cc1b63817796c07",
+      "number": 8,
+      "member_event_ids": [
+        "event_de00850d9a3f22e5e6ee",
+        "event_ebef3824952d4dc3700d"
+      ],
+      "short_label": "단백질의 촉매 활동을 반영할 가능성을 제시한다",
+      "summary": "저자들은 비교 실험을 바탕으로, 학습한 표현에 단백질의 촉매 활동과 관련된 정보가 담겼을 가능성을 제시한다.",
+      "selection_basis": {
+        "content_role": {
+          "label": "결론",
+          "primary": "conclusion"
+        }
+      }
+    }
+  ],
+  "textbook_evidence": {
+    "event_6161f040a22c92fa5e78": [
+      {
+        "question": "단백질의 모양과 기능은 무엇에 좌우되나요?",
+        "status": "partial",
+        "spans": [],
+        "sources": [
+          {
+            "summary": "아미노산의 성질과 배열은 단백질이 접히는 방식에 관여한다. 접힌 모양은 단백질의 기능과 연결된다.",
+            "book": "Campbell Biology, 12판",
+            "page": 131,
+            "heading": []
+          }
+        ]
+      },
+      {
+        "question": "아미노산 하나의 변화도 영향을 줄 수 있나요?",
+        "status": "confirmed",
+        "spans": [],
+        "sources": [
+          {
+            "summary": "헤모글로빈 사례는 아미노산 하나의 변화가 단백질의 성질과 적혈구 모양에 영향을 줄 수 있음을 보여준다.",
+            "book": "Campbell Biology, 12판",
+            "page": 131,
+            "heading": []
+          }
+        ]
+      },
+      {
+        "question": "곁사슬의 상호작용은 접힘에 어떻게 관여하나요?",
+        "status": "confirmed",
+        "spans": [],
+        "sources": [
+          {
+            "summary": "아미노산 곁사슬 사이의 상호작용은 접힌 단백질의 입체 모양을 형성하고 유지하는 데 관여한다.",
+            "book": "Campbell Biology, 12판",
+            "page": 130,
+            "heading": []
+          }
+        ]
+      }
+    ],
+    "event_ae6d7460d541d9dc6454": [
+      {
+        "question": "아미노산의 서열상 관계란 무엇인가요?",
+        "status": "partial",
+        "spans": [],
+        "sources": [
+          {
+            "summary": "단백질의 일차 구조는 사슬을 따라 아미노산이 배열된 순서다. 이 순서를 기준으로 서열에서 이웃한 위치를 구분할 수 있다.",
+            "book": "Campbell Biology, 12판",
+            "page": 129,
+            "heading": []
+          }
+        ]
+      },
+      {
+        "question": "서열에서 떨어진 아미노산도 공간에서 가까워질 수 있나요?",
+        "status": "partial",
+        "spans": [],
+        "sources": [
+          {
+            "summary": "사슬이 접히면 서열에서 떨어진 부분도 공간에서는 가까워질 수 있다. 교재에서 접힘을 안정화하는 상호작용을 복습할 수 있다.",
+            "book": "Campbell Biology, 12판",
+            "page": 130,
+            "heading": []
+          }
+        ]
+      }
+    ],
+    "event_de00850d9a3f22e5e6ee": [
+      {
+        "question": "단백질 구조는 촉매 활동에 어떻게 기여하나요?",
+        "status": "partial",
+        "spans": [],
+        "sources": [
+          {
+            "summary": "효소의 활성 부위 구조는 어떤 기질과 결합할 수 있는지에 영향을 준다. 이 개념은 논문이 다루는 촉매 활동을 이해하는 데 도움이 된다.",
+            "book": "Campbell Biology, 12판",
+            "page": 204,
+            "heading": []
+          }
+        ]
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event_8fbb9dee77aa29b1e5a2",
+      "kind": "event",
+      "label": "not contribute",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 1
+    },
+    {
+      "id": "concept_cbbf1b9f92d25e3e8a1c",
+      "kind": "concept",
+      "label": "amino acids",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_b66cab16b01e4cc1d26b",
+      "kind": "concept",
+      "label": "aspects",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_6161f040a22c92fa5e78",
+      "kind": "event",
+      "label": "play",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 1
+    },
+    {
+      "id": "concept_850397b3aa50c573f0d3",
+      "kind": "concept",
+      "label": "critical components",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_af3a423318bb4f08cc85",
+      "kind": "concept",
+      "label": "certain amino acids",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_10878ee4a4935a52d965",
+      "kind": "concept",
+      "label": "protein’s shape",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_cc497071ab0e3cb0b85f",
+      "kind": "concept",
+      "label": "function",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_ba4f9e120c856fbcb22e",
+      "kind": "event",
+      "label": "represents",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 2
+    },
+    {
+      "id": "concept_76d4a23e369c37b9ded0",
+      "kind": "concept",
+      "label": "node",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_ae6d7460d541d9dc6454",
+      "kind": "event",
+      "label": "represents",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 2
+    },
+    {
+      "id": "concept_49eb12f85115a4b004a6",
+      "kind": "concept",
+      "label": "edge",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_f612525cd5449e2af8e4",
+      "kind": "concept",
+      "label": "spatial or sequential connection",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_6b3bdf45ac0fb5d523cc",
+      "kind": "event",
+      "label": "grouped",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 3
+    },
+    {
+      "id": "concept_7aaa68c5f38dd9997983",
+      "kind": "concept",
+      "label": "nodes",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_5aeeced9af916c70c67b",
+      "kind": "concept",
+      "label": "clusters",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_5fade0f9c399666287c0",
+      "kind": "event",
+      "label": "aggregated",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 4
+    },
+    {
+      "id": "concept_424aa33fd2a10fe3c32a",
+      "kind": "concept",
+      "label": "neighboring nodes",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_c49108f900f9e3245761",
+      "kind": "concept",
+      "label": "information",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_b443e057a6434e08d7e7",
+      "kind": "concept",
+      "label": "single representative node",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_68d73d4a1d0552dbc465",
+      "kind": "event",
+      "label": "effectively creates",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 4
+    },
+    {
+      "id": "concept_c408a4df2812c9fd671f",
+      "kind": "concept",
+      "label": "step",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_283d90b73eb111a2650c",
+      "kind": "concept",
+      "label": "informative and compact representation",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_2d50236589ed51dc4424",
+      "kind": "event",
+      "label": "applied",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 5
+    },
+    {
+      "id": "concept_1aebaa251f2ae51b419f",
+      "kind": "concept",
+      "label": "graph convolutional network (GCN)",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_4982e095eaef59a14732",
+      "kind": "event",
+      "label": "used",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 5
+    },
+    {
+      "id": "concept_7e25284e9043cc2d88e9",
+      "kind": "concept",
+      "label": "their medoid nodes",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_56273c6bdc83ad0d8306",
+      "kind": "concept",
+      "label": "input",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_ef7a1b1c0f0e53fdcf1b",
+      "kind": "concept",
+      "label": "next iteration",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_7da06e5e526cb1f0b45f",
+      "kind": "event",
+      "label": "yields superior results as compared",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 6
+    },
+    {
+      "id": "concept_feabab14bce987f8f3e3",
+      "kind": "concept",
+      "label": "superior results",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_7a721d3467d429e4c5d8",
+      "kind": "concept",
+      "label": "CDConv [22]",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_2222da7c19221ffc3d22",
+      "kind": "event",
+      "label": "yields superior results as compared",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 6
+    },
+    {
+      "id": "concept_fbc63fadcf7e2b771afc",
+      "kind": "concept",
+      "label": "ProNet [85]",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_0cecb89f812b27273688",
+      "kind": "event",
+      "label": "yields superior results as compared",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 6
+    },
+    {
+      "id": "concept_c2763a9de11393710acd",
+      "kind": "concept",
+      "label": "GearNet [94]",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_d1c87a87a3e9feb66939",
+      "kind": "event",
+      "label": "propose",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 7
+    },
+    {
+      "id": "concept_18db10a5c43e868ee0ec",
+      "kind": "concept",
+      "label": "end",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_69d77a564701e3c112e2",
+      "kind": "concept",
+      "label": "neural clustering framework",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_de00850d9a3f22e5e6ee",
+      "kind": "event",
+      "label": "achieves outstanding performance",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 8
+    },
+    {
+      "id": "concept_1390558d557de5c935b6",
+      "kind": "concept",
+      "label": "proposed neural clustering framework",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_afe14d71df88f890a2aa",
+      "kind": "concept",
+      "label": "outstanding performance",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_cb9a917ae817134165f7",
+      "kind": "concept",
+      "label": "-art",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "event_ebef3824952d4dc3700d",
+      "kind": "event",
+      "label": "learns informative representations of",
+      "source": "paper",
+      "layer": "core",
+      "claim_number": 8
+    },
+    {
+      "id": "concept_05586d1f775fde82fb95",
+      "kind": "concept",
+      "label": "our method",
+      "source": "paper",
+      "layer": "core"
+    },
+    {
+      "id": "concept_0b7017406b3c3feb3796",
+      "kind": "concept",
+      "label": "informative representations",
+      "source": "paper",
+      "layer": "core"
+    }
+  ],
+  "edges": [
+    {
+      "id": "concept_role_749a44ed2730c00f84b4",
+      "source": "concept_cbbf1b9f92d25e3e8a1c",
+      "target": "event_8fbb9dee77aa29b1e5a2",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_610ca0837005172cc20e",
+      "source": "event_8fbb9dee77aa29b1e5a2",
+      "target": "concept_b66cab16b01e4cc1d26b",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_8656a5f7aabae2acb9a6",
+      "source": "concept_850397b3aa50c573f0d3",
+      "target": "event_6161f040a22c92fa5e78",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_b8fc0149431de4e8c689",
+      "source": "concept_af3a423318bb4f08cc85",
+      "target": "event_6161f040a22c92fa5e78",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_b908989fced6574a6fff",
+      "source": "event_6161f040a22c92fa5e78",
+      "target": "concept_10878ee4a4935a52d965",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_810c1e266ec4e14f78d6",
+      "source": "event_6161f040a22c92fa5e78",
+      "target": "concept_cc497071ab0e3cb0b85f",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_30e3aaa2856842fb970e",
+      "source": "concept_76d4a23e369c37b9ded0",
+      "target": "event_ba4f9e120c856fbcb22e",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_7d9a41dac49983678c8b",
+      "source": "event_ba4f9e120c856fbcb22e",
+      "target": "concept_cbbf1b9f92d25e3e8a1c",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_2b3e20ec8b840d90b032",
+      "source": "concept_49eb12f85115a4b004a6",
+      "target": "event_ae6d7460d541d9dc6454",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_052266205f915124eb1b",
+      "source": "event_ae6d7460d541d9dc6454",
+      "target": "concept_cbbf1b9f92d25e3e8a1c",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_c95f682923e1551df299",
+      "source": "event_ae6d7460d541d9dc6454",
+      "target": "concept_f612525cd5449e2af8e4",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_e5131d4e97d935187a41",
+      "source": "concept_7aaa68c5f38dd9997983",
+      "target": "event_6b3bdf45ac0fb5d523cc",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_97041aafcd2692923aa5",
+      "source": "event_6b3bdf45ac0fb5d523cc",
+      "target": "concept_5aeeced9af916c70c67b",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_30cdab9763ebbbdfec5c",
+      "source": "concept_424aa33fd2a10fe3c32a",
+      "target": "event_5fade0f9c399666287c0",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_6a5749f64843b502da7c",
+      "source": "concept_c49108f900f9e3245761",
+      "target": "event_5fade0f9c399666287c0",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_9a95d8f3382a559ea26d",
+      "source": "event_5fade0f9c399666287c0",
+      "target": "concept_b443e057a6434e08d7e7",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_71418086b6c5fa8ca9f4",
+      "source": "concept_c408a4df2812c9fd671f",
+      "target": "event_68d73d4a1d0552dbc465",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_b0e9ef6c5f68a65420b7",
+      "source": "event_68d73d4a1d0552dbc465",
+      "target": "concept_283d90b73eb111a2650c",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_7ca5b5ae7a74b1a058b3",
+      "source": "event_68d73d4a1d0552dbc465",
+      "target": "concept_5aeeced9af916c70c67b",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_5e79fe4834d7d016db4e",
+      "source": "concept_1aebaa251f2ae51b419f",
+      "target": "event_2d50236589ed51dc4424",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_6083697ae34d868da7b3",
+      "source": "event_2d50236589ed51dc4424",
+      "target": "concept_5aeeced9af916c70c67b",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_29ae54556352da0946ef",
+      "source": "concept_7e25284e9043cc2d88e9",
+      "target": "event_4982e095eaef59a14732",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_339f1dc2e314e0c2d6b9",
+      "source": "event_4982e095eaef59a14732",
+      "target": "concept_56273c6bdc83ad0d8306",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_7b55c4f85217a17c3155",
+      "source": "event_4982e095eaef59a14732",
+      "target": "concept_ef7a1b1c0f0e53fdcf1b",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_b31fc62ed36f847b15d1",
+      "source": "event_7da06e5e526cb1f0b45f",
+      "target": "concept_feabab14bce987f8f3e3",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_8289471ee32c18c35c42",
+      "source": "event_7da06e5e526cb1f0b45f",
+      "target": "concept_7a721d3467d429e4c5d8",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_cdc3f64aca9c9703ea59",
+      "source": "event_2222da7c19221ffc3d22",
+      "target": "concept_feabab14bce987f8f3e3",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_1f766e723559841647a1",
+      "source": "event_2222da7c19221ffc3d22",
+      "target": "concept_fbc63fadcf7e2b771afc",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_de438c5b5aed0c1fbf00",
+      "source": "event_0cecb89f812b27273688",
+      "target": "concept_feabab14bce987f8f3e3",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_40ff896ec9912a63cc19",
+      "source": "event_0cecb89f812b27273688",
+      "target": "concept_c2763a9de11393710acd",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_69762ef36e1e5e083bdc",
+      "source": "event_d1c87a87a3e9feb66939",
+      "target": "concept_18db10a5c43e868ee0ec",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_3907e8221f07dada68b3",
+      "source": "event_d1c87a87a3e9feb66939",
+      "target": "concept_69d77a564701e3c112e2",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_c9e4c46cbebfa3ec38e8",
+      "source": "concept_1390558d557de5c935b6",
+      "target": "event_de00850d9a3f22e5e6ee",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_f3ff66b4ad864379f541",
+      "source": "event_de00850d9a3f22e5e6ee",
+      "target": "concept_afe14d71df88f890a2aa",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_3d828bf931a3804a2385",
+      "source": "event_de00850d9a3f22e5e6ee",
+      "target": "concept_cb9a917ae817134165f7",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_5e1c4ada541e76619b9f",
+      "source": "concept_05586d1f775fde82fb95",
+      "target": "event_ebef3824952d4dc3700d",
+      "kind": "argument",
+      "layer": "core"
+    },
+    {
+      "id": "concept_role_5ae96fc56214f282b95f",
+      "source": "event_ebef3824952d4dc3700d",
+      "target": "concept_0b7017406b3c3feb3796",
+      "kind": "argument",
+      "layer": "core"
+    }
+  ],
+  "paper_relations": {
+    "relations": [
+      {
+        "id": "peer_a7990fb524eafb19d1b5",
+        "left": "claim_2e1278d47e4fd9272abc",
+        "right": "claim_88ea3d64a0ec95672bad",
+        "type": "motivates",
+        "direction": "left_to_right"
+      },
+      {
+        "id": "peer_4df9b03a495f1a659796",
+        "left": "claim_7282b487114244594298",
+        "right": "claim_ea3286171efa6933cc1f",
+        "type": "elaborates",
+        "direction": "right_to_left"
+      },
+      {
+        "id": "peer_8d07679c9640c5d7aabc",
+        "left": "claim_8629fbc801f31ce8ab10",
+        "right": "claim_88ea3d64a0ec95672bad",
+        "type": "evidence_for",
+        "direction": "left_to_right"
+      },
+      {
+        "id": "peer_8f8a93f1ada3d0e548d5",
+        "left": "claim_8629fbc801f31ce8ab10",
+        "right": "claim_93de4cc1b63817796c07",
+        "type": "same_claim",
+        "direction": "none"
+      },
+      {
+        "id": "peer_4054aa3fbb6ff734fe31",
+        "left": "claim_88ea3d64a0ec95672bad",
+        "right": "claim_ae59774c838f8cda20ad",
+        "type": "describes_method",
+        "direction": "right_to_left"
+      },
+      {
+        "id": "peer_f49d014eaf3a4355452f",
+        "left": "claim_88ea3d64a0ec95672bad",
+        "right": "claim_c56ff7d89fc8fb3b6b04",
+        "type": "describes_method",
+        "direction": "right_to_left"
+      },
+      {
+        "id": "peer_99cefdac5e16ebf02f22",
+        "left": "claim_88ea3d64a0ec95672bad",
+        "right": "claim_ea3286171efa6933cc1f",
+        "type": "describes_method",
+        "direction": "right_to_left"
+      }
+    ]
+  }
+}
