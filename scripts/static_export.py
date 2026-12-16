@@ -133,7 +133,8 @@ def main():
     (args.out/"graph.json").write_text(json.dumps(graph, ensure_ascii=False), encoding="utf-8")
     shutil.copy2(ROOT/"web/static/index.html", args.out/"index.html")
     (args.out/"vendor").mkdir(exist_ok=True)
-    for name in ("cytoscape.min.js", "dagre.min.js"):
+    # Redistribution keeps each library's license notice next to it.
+    for name in ("cytoscape.min.js", "cytoscape.LICENSE", "dagre.min.js", "dagre.LICENSE", "dagre.min.js.LEGAL.txt"):
         shutil.copy2(ROOT/"web/demo/vendor"/name, args.out/"vendor"/name)
     print(f"wrote {args.out/'graph.json'}: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges, "
           f"{len(graph['claims'])} core sentences")

@@ -41,7 +41,7 @@ cd outputs/static/<name> && python -m http.server 8000
 outputs/static/<name>/
   graph.json          # 고정된 읽기 지도
   index.html          # web/static/index.html 사본
-  vendor/             # cytoscape, dagre 사본
+  vendor/             # cytoscape, dagre 사본과 라이선스 고지(재배포 시 함께 유지)
 ```
 
 ## graph.json 형식
