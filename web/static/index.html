@@ -17,6 +17,17 @@
   li button:hover, li button:focus-visible { background: #ddf4ff; outline: 2px solid #0969da; }
   li button[aria-pressed="true"] { background: #ffebe9; }
   #detail { margin-top: 16px; padding: 12px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; white-space: pre-wrap; }
+  #evidence { margin-top: 16px; }
+  #evidence article { margin: 12px 0; padding: 10px; background: white; border-left: 3px solid #3768a0; }
+  #evidence h2 { font-size: 14px; }
+  #evidence h3 { font-size: 13px; margin: 0 0 4px; }
+  #evidence blockquote { margin: 8px 0 2px; }
+  #evidence small { color: #455c70; }
+  @media (max-width: 720px) {
+    body { height: auto; grid-template-columns: minmax(0, 1fr); }
+    #graph { height: 55vh; }
+    aside { border-left: 0; border-top: 1px solid #d0d7de; }
+  }
   .note { color: #59636e; font-size: 12px; margin-top: 16px; }
 </style>
 </head>
@@ -29,6 +40,7 @@
   <strong>핵심 문장</strong>
   <ol id="claims"></ol>
   <div id="detail" hidden></div>
+  <section id="evidence" hidden></section>
   <p class="note">분석이 끝난 결과를 고정한 화면입니다. 색칠된 면적과 연결 개수는 준비도 점수가 아닙니다.</p>
 </aside>
 <script src="vendor/cytoscape.min.js"></script>
@@ -46,6 +58,15 @@ function draw(g) {
   $("title").textContent = g.meta.paper_name || "읽기 지도";
   $("meta").textContent = [g.meta.textbook_name, g.meta.exported_at].filter(Boolean).join(" · ");
 
+  const claimById = new Map(g.claims.map(claim => [claim.proposition_id, claim]));
+  const paperLinks = (g.paper_relations?.relations || []).flatMap(relation => {
+    const left = claimById.get(relation.left), right = claimById.get(relation.right);
+    if (!left || !right) return [];
+    const reverse = relation.direction === "right_to_left";
+    return [{ id: relation.id, source: (reverse ? right : left).event_id,
+              target: (reverse ? left : right).event_id, kind: "paper-relation",
+              directed: relation.direction !== "none", layer: "core" }];
+  });
   // Lay out every node once, background included, so toggling never moves the core map.
   const d = new dagre.graphlib.Graph().setGraph({ rankdir: "LR", nodesep: 30, ranksep: 70 }).setDefaultEdgeLabel(() => ({}));
   g.nodes.forEach(n => d.setNode(n.id, { width: n.kind === "event" ? 120 : 90, height: 36 }));
@@ -57,7 +78,7 @@ function draw(g) {
     elements: [
       // Node "source" means paper/textbook; Cytoscape reads data.source as an edge endpoint, so rename it.
       ...g.nodes.map(({ source, ...n }) => ({ group: "nodes", data: { ...n, origin: source }, position: { x: d.node(n.id).x, y: d.node(n.id).y } })),
-      ...g.edges.map(e => ({ group: "edges", data: e })),
+      ...[...g.edges, ...paperLinks].map(e => ({ group: "edges", data: e })),
     ],
     style: [
       { selector: "node", style: { label: "data(label)", "font-size": 11, "text-valign": "center",
@@ -67,22 +88,59 @@ function draw(g) {
       { selector: "node[layer = 'background']", style: { "background-color": "#ddf4ff", "border-color": "#0969da" } },
       { selector: "edge", style: { width: 1.2, "line-color": "#8c959f", "curve-style": "bezier", "target-arrow-shape": "triangle", "target-arrow-color": "#8c959f" } },
       { selector: "edge[layer = 'background']", style: { "line-color": "#0969da", "target-arrow-color": "#0969da", "line-style": "dashed" } },
+      { selector: "edge[kind = 'paper-relation']", style: { width: 2, "line-color": "#3b6b5c", "target-arrow-color": "#3b6b5c" } },
+      { selector: "edge[kind = 'paper-relation'][!directed]", style: { "target-arrow-shape": "none", "line-style": "dashed" } },
       { selector: ".faded", style: { opacity: 0.15 } },
       { selector: ".hidden", style: { display: "none" } },
     ],
   });
 
   const background = cy.elements("[layer = 'background']");
-  const showBackground = () => { background.toggleClass("hidden", !$("background").checked); cy.fit(cy.elements(":visible"), 40); };
+  const evidenceByClaim = g.textbook_evidence || {};
+  let focused = null;
+  const evidencePanel = $("evidence");
+  const appendText = (parent, tag, text) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+  };
+  const renderEvidence = () => {
+    evidencePanel.replaceChildren();
+    evidencePanel.hidden = !$("background").checked;
+    if (evidencePanel.hidden) return;
+    appendText(evidencePanel, "h2", "교과서 근거");
+    const rows = evidenceByClaim[focused?.event_id] || [];
+    if (!focused) {
+      appendText(evidencePanel, "p", "핵심 문장을 선택하면 연결된 교과서 근거를 볼 수 있습니다.");
+      return;
+    }
+    if (!rows.length) appendText(evidencePanel, "p", "이 문장에 표시할 교과서 근거가 없습니다.");
+    for (const row of rows) {
+      const article = document.createElement("article");
+      appendText(article, "h3", row.question || "배경 지식");
+      appendText(article, "small", [row.status === "partial" ? "일부 설명" : "설명 확인", ...row.spans].join(" · "));
+      for (const source of row.sources) {
+        appendText(article, "blockquote", source.quote);
+        const location = [source.book, ...source.heading, source.page && "PDF " + source.page + "쪽"].filter(Boolean);
+        if (location.length) appendText(article, "small", location.join(" · "));
+      }
+      evidencePanel.append(article);
+    }
+  };
+  const showBackground = () => {
+    background.toggleClass("hidden", !$("background").checked);
+    renderEvidence();
+  };
   $("background").onchange = showBackground;
   showBackground();
+  cy.fit(cy.elements(":visible"), 40);
 
-  let focused = null;
   const focus = claim => {
     focused = focused === claim ? null : claim;
     document.querySelectorAll("#claims button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === focused?.event_id)));
     cy.elements().removeClass("faded");
-    if (!focused) { $("detail").hidden = true; return; }
+    renderEvidence();
+    if (!focused) { $("detail").hidden = true; cy.fit(cy.elements(":visible"), 40); return; }
     const members = cy.collection(focused.member_event_ids.map(id => cy.getElementById(id)));
     const near = members.closedNeighborhood().closedNeighborhood();
     cy.elements().not(near).addClass("faded");
@@ -93,7 +151,8 @@ function draw(g) {
 
   g.claims.forEach(c => {
     const b = document.createElement("button");
-    b.textContent = c.short_label || c.quote; b.dataset.id = c.event_id; b.setAttribute("aria-pressed", "false");
+    const role = c.selection_basis?.content_role?.label;
+    b.textContent = [role, c.short_label || c.quote].filter(Boolean).join(" · "); b.dataset.id = c.event_id; b.setAttribute("aria-pressed", "false");
     b.onclick = () => focus(c);
     const li = document.createElement("li"); li.append(b); $("claims").append(li);
   });

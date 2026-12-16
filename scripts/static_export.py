@@ -40,6 +40,7 @@ def load(run):
     from reading_questions import read_report as read_questions
     from background_claim_relations import effective_review, reviewed_result
     from paper_claim_relations import read_report as read_paper_relations
+    from prepared_background import read_prepared
 
     run = Path(run).resolve()
     analysis = run/"analysis"
@@ -65,10 +66,37 @@ def load(run):
     if relations:
         result = reviewed_result(result, relations)
     return dict(result=result, ranking=ranking, background=background, relations=relations,
-                questions=read_questions(analysis, result), paper_relations=read_paper_relations(run))
+                questions=read_questions(analysis, result), paper_relations=read_paper_relations(run),
+                prepared=read_prepared(run).get("requirements", []))
 
 
-def freeze(result, ranking, background=None, relations=None, questions=None, paper_relations=None, meta=None):
+def _prepared_evidence(claims, requirements):
+    claims_by_id = {claim["proposition_id"]: claim for claim in claims}
+    evidence = {}
+    for row in requirements:
+        if row.get("status") not in {"confirmed", "partial"} or row.get("not_for_preparation"):
+            continue
+        claim = claims_by_id.get(row.get("target"))
+        anchor = row.get("anchor")
+        if not claim or not anchor or anchor not in claim["quote"]:
+            continue
+        spans = row.get("graph_spans") or [row.get("target_span")]
+        scopes = [span for span in spans if span and span in claim["quote"]]
+        sources = []
+        for source in row.get("sources") or [row.get("source")]:
+            if not source or not source.get("quote"):
+                continue
+            book = source.get("textbook") or {}
+            sources.append(dict(quote=source["quote"], book=book.get("title"),
+                                page=book.get("page") or source.get("pdf_page"),
+                                heading=source.get("heading_path") or []))
+        if sources:
+            evidence.setdefault(claim["event_id"], []).append(
+                dict(question=row.get("question"), status=row["status"], spans=scopes, sources=sources))
+    return evidence
+
+
+def freeze(result, ranking, background=None, relations=None, questions=None, paper_relations=None, meta=None, prepared=None):
     """Project once at the default scope and once with all reviewed background open; mark layers."""
     from reading_scope import project_reading
     from paper_claim_relations import project as project_paper_relations
@@ -88,7 +116,8 @@ def freeze(result, ranking, background=None, relations=None, questions=None, pap
                 nodes=[mark(n) for n in full["nodes"]], edges=[mark(e) for e in full["edges"]],
                 claims=full["claims"], background_paths=full["paths"],
                 paper_relations=project_paper_relations(paper_relations or {}, full["claims"]),
-                reading_questions=questions or None)
+                reading_questions=questions or None,
+                textbook_evidence=_prepared_evidence(full["claims"], prepared or []))
 
 
 def _meta(run):

@@ -51,6 +51,19 @@ class StaticExportTests(unittest.TestCase):
         graph = freeze(result, ranking)
         self.assertEqual({n["layer"] for n in graph["nodes"]}, {"core"})
 
+    def test_current_preparation_exports_only_source_bound_reviewed_evidence(self):
+        result, ranking, review = case()
+        claim = freeze(result, ranking, None, review)["claims"][0]
+        row = dict(target=claim["proposition_id"], anchor=claim["quote"], status="partial",
+                   graph_spans=[claim["quote"], "not in the paper"], question="What is the relevant background?",
+                   source=dict(quote="A verified textbook excerpt.", pdf_page=12))
+        skipped = [dict(row, status="needs_review"), dict(row, anchor="wrong source"),
+                   dict(row, not_for_preparation=True)]
+        graph = freeze(result, ranking, None, review, prepared=[row, *skipped])
+        evidence, = graph["textbook_evidence"][claim["event_id"]]
+        self.assertEqual(evidence["spans"], [claim["quote"]])
+        self.assertEqual(evidence["sources"][0]["page"], 12)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,7 +56,8 @@ outputs/static/<name>/
   "claims": [ { "event_id", "number", "quote", "short_label", "member_event_ids", "selection_basis", ... } ],
   "background_paths": [ ... ],     // 검토된 교과서 배경 연결과 교과서 인용(k_text)
   "paper_relations": { ... },      // 핵심 문장 사이 관계
-  "reading_questions": { ... }     // 읽기 질문 리포트, 없으면 null
+  "reading_questions": { ... },    // 읽기 질문 리포트, 없으면 null
+  "textbook_evidence": { ... }      // 핵심 문장별 검토된 교재 근거와 원문 위치
 }
 ```
 
@@ -70,9 +71,10 @@ outputs/static/<name>/
 
 - 고정 시점의 결과입니다. 내보낸 뒤 앱에서 질문 분석이나 배경 확장을 추가로 실행했다면 다시 내보내야 합니다.
 - 읽기 질문 중 아직 분석하지 않은 질문은 답변 없이 남습니다. 공개 전에 필요한 질문을 앱에서 먼저 분석하세요.
+- 핵심 문장을 선택하고 교과서 배경을 켜면, 현재 데모의 검토된 원문 인용과 목차·페이지를 볼 수 있습니다.
 - 뷰어는 단순화한 화면입니다. 핵심 문장 영역(canvas), 교재 표지색 오버레이, PDF 원문 강조, Base/Paper 비교는 포함하지 않습니다.
 - 순위는 내보낼 때의 코드로 계산됩니다. `meta.code_commit`으로 어떤 코드가 만든 결과인지 확인할 수 있습니다.
 
 ## 공개 전 확인
 
-`graph.json`에는 논문 원문 문장과 교과서 원문 인용(`background_paths[].k_text`, `reading_questions`)이 들어 있습니다. 공개 호스팅에 올리기 전에 [자료 범위](data-and-privacy.md)에 따라 재배포가 가능한지 확인하고, 필요하면 인용을 제거한 뒤 올리세요.
+`graph.json`에는 논문 원문 문장과 교과서 원문 인용(`background_paths[].k_text`, `reading_questions`, `textbook_evidence`)이 들어 있습니다. 공개 호스팅에 올리기 전에 [자료 범위](data-and-privacy.md)에 따라 재배포가 가능한지 확인하고, 필요하면 인용을 제거한 뒤 올리세요.
