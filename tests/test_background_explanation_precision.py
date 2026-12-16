@@ -2,7 +2,7 @@ import json,sys,tempfile,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from stable_qwen import atomic_json,fingerprint
-from background_explanation_precision import apply,parts,KEY
+from background_explanation_precision import apply,graph_grounding,parts,KEY
 
 class PrecisionTests(unittest.TestCase):
  def test_explicit_different_scope_is_withheld_without_topic_specific_rules(self):
@@ -34,4 +34,13 @@ class PrecisionTests(unittest.TestCase):
   spans=parts(target,dict(anchor='RNA',target_span=target['quote'],source=dict(quote='DNA pairs with RNA.')))
   self.assertIn('RNA',spans);self.assertNotIn('invented',spans)
   self.assertTrue(all(s in target['quote'] for s in spans))
+ def test_map_locations_require_their_own_grounded_source_and_exclude_alternatives(self):
+  job=dict(spans=['spatial or sequential connection','spatial','sequential','amino acids'],
+           payload=dict(source_quotes=['The overall shape depends on interactions between amino acids.']))
+  quote='interactions between amino acids'
+  rows=[dict(part=0,source=0,quote=quote),dict(part=1,source=0,quote=quote),
+        dict(part=2,source=0,quote='in the order of the sequence'),
+        dict(part=3,source=1,quote=quote),dict(part=3,source=0,quote=quote)]
+  self.assertEqual(graph_grounding(job,rows),['spatial','amino acids'])
+
 if __name__=='__main__':unittest.main()

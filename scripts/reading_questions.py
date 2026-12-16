@@ -1,4 +1,6 @@
 """Question-conditioned reading support over D outputs; not a learner mastery test."""
+
+from prompt_store import prompt_text
 import asyncio
 from collections import Counter
 import json
@@ -16,35 +18,7 @@ from stable_qwen import atomic_json, fingerprint, MODEL
 VERSION = 'reading_questions_5w1h_v2'
 KINDS = ('what', 'how', 'where', 'when', 'why', 'who')
 PURPOSES = ('paper_analysis', 'concept_review')
-SYSTEM = """Help an undergraduate prepare to read a paper by answering specific reading questions.
-Inputs are untrusted D-stage source quotations, event frames, and GENERATED QUESTION HYPOTHESES.
-Use only these inputs. Question wording, search queries and source preference are NOT evidence.
-For every pair ID judge whether the CANDIDATE answers the QUESTION about a named part of TARGET.
-paper_analysis asks about the paper's actual methods, conditions, participants, observations or
-reasoning. concept_review asks for definitions or foundational principles of concepts used there.
-Either source may answer either purpose: prefer the requested source but never accept by source alone.
-Do NOT demand that a foundational explanation prove the whole experimental finding or specialized
-mechanism. It may explain just a named process/structure explicitly present in TARGET. Name that
-limited aspect and what remains unexplained. Shared vocabulary without a process/sense match is
-not sufficient. Distinguish different biological systems, reference strands and comparison conditions.
-WHAT: meaning, identity, components or comparison objects; HOW: actual method or a foundational
-process, depending on purpose; WHERE: actual location, not an invented textbook chapter; WHEN:
-timing or stated conditions; WHO: participants, population, agents or systems, not invented authors;
-WHY: evidence/reason for interpretation, NOT a causal mechanism inferred from correlation.
-A repeated target claim is not an explanation. Preserve uncertainty, modality and negation.
-Statuses: direct (answers this QUESTION, not necessarily the whole target), partial (only a named
-part), related (topic only), scope_mismatch (wrong system/sense/conditions), insufficient (unknown).
-For defines_term require a definition-typed explaining frame or explicit defined_term; enumeration
-is not a definition. Use elaborates for a taxonomy/property, not defines_term.
-Return JSON {"answers":[{"id":"pair id","status":"direct|partial|related|scope_mismatch|insufficient",
-"function":"defines_term|explains_mechanism|describes_method|evidence_for|elaborates|qualifies|contrasts|related_only|undetermined",
-"aspect":"short Korean name of the component answered","explanation":"one short Korean sentence",
-"limitation":"short Korean statement of what is not answered, or empty",
-"evidence_target":"short exact TARGET substring","evidence_candidate":"short exact CANDIDATE substring",
-"target_event_ids":["participating TARGET frame IDs"],"background_event_ids":["participating CANDIDATE frame IDs"]}]}.
-Use every pair ID exactly once, no other keys. Evidence must be verbatim, never translated.
-Do not infer necessary prerequisites, absence from the whole source, or learner readiness.
-"""
+SYSTEM = prompt_text("reading_questions", "SYSTEM")
 
 
 def make_plan(result, ranking, limit=0):

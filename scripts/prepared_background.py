@@ -2,6 +2,8 @@
 
 These reviews answer background QUESTIONS. They never prove a paper's new claim.
 """
+
+from prompt_store import prompt_text
 import argparse
 import asyncio
 from collections import Counter
@@ -48,9 +50,9 @@ def parse_json(raw):
     return json.loads(wrapped.group(1) if wrapped else raw)
 
 
-def call(folder,stage,system,payload,max_tokens=4096,thinking_mode='disabled'):
+def call(folder,stage,system,payload,max_tokens=4096,thinking_mode='disabled', *, json_parser=parse_json):
     from background_claim_relations import request_stream
-    messages=[dict(role='system',content=system+'\nReturn one valid JSON object only, without Markdown, commentary or a second object.'),dict(role='user',content=json.dumps(payload,ensure_ascii=False))]
+    messages=[dict(role='system',content=system+prompt_text("prepared_background", "json_only")),dict(role='user',content=json.dumps(payload,ensure_ascii=False))]
     model=os.environ.get('OPENAI_MODEL',MODEL);key=fingerprint([VERSION,model,messages,max_tokens]+([thinking_mode] if thinking_mode!='disabled' else []))
     path=folder/'requests'/(stage+'_'+key[:18]+'.json')
     from execution_protocol import cache_allowed,request_metadata
@@ -59,7 +61,7 @@ def call(folder,stage,system,payload,max_tokens=4096,thinking_mode='disabled'):
         saved=json.loads(path.read_text())
         if saved.get('key')==key and saved.get('finish_reason')=='stop' and saved.get('served_model')==model:
             try:
-                value=parse_json(saved['raw']);return value,dict(requests=0,cached=1,seconds=0)
+                value=json_parser(saved['raw']);return value,dict(requests=0,cached=1,seconds=0)
             except (ValueError,TypeError):
                 atomic_json(folder/'invalid_responses'/path.name,saved)
     import httpx
@@ -77,7 +79,7 @@ def call(folder,stage,system,payload,max_tokens=4096,thinking_mode='disabled'):
     atomic_json(path,dict(saved,key=key,stage=stage,thinking_mode=thinking_mode,execution=request_metadata(folder,model,messages,max_tokens,thinking_mode)))
     if saved.get('served_model')!=model:raise ValueError('Unexpected served model')
     if saved.get('finish_reason')!='stop':raise ValueError('Incomplete background preparation response')
-    value=parse_json(saved['raw']);return value,dict(requests=1,cached=0,seconds=round(time.perf_counter()-start,3))
+    value=json_parser(saved['raw']);return value,dict(requests=1,cached=0,seconds=round(time.perf_counter()-start,3))
 
 
 def target_record(unit,event_id):
@@ -330,7 +332,7 @@ def execute(run):
             requirements=validate_plan(mapped,targets);break
         except (ValueError,TypeError,KeyError) as exc:
             if attempt==2:raise
-            value,cost=call(folder,'plan_validation_repair_'+str(attempt),PLAN+'\nThe previous plan failed validation: '+str(exc)+'. Return a complete corrected plan; preserve genuine reading needs. Each search phrase has 1-5 words; at most four phrases per question and eighteen questions total.',dict(targets=plan_payload),7168);costs.append(dict(stage='plan_validation_repair',**cost))
+            value,cost=call(folder,'plan_validation_repair_'+str(attempt),PLAN+prompt_text("prepared_background", "plan_error_prefix")+str(exc)+prompt_text("prepared_background", "plan_repair_constraints"),dict(targets=plan_payload),7168);costs.append(dict(stage='plan_validation_repair',**cost))
     lookup={t['id']:t for t in targets};pairs=[];trace=[]
     for r in requirements:
         rows=rank_sources(database,r,lookup[r['target']])
@@ -459,12 +461,15 @@ def read_prepared(run,include_enrichment=True,include_precision=True,include_reu
         if value and include_precision:
             from background_explanation_precision import apply as precision
             from reading_foundations import counts
-            value['requirements']=precision(run,value['requirements'])
-            if not (run/'analysis/background_explanation_precision/report.json').is_file():
-                value['requirements']=[dict(r,status='needs_review',source=None,sources=[],scope_validation_pending=True,limitation='최종 원문·설명 범위 검토가 완료되지 않아 표시를 보류합니다.') if r['status'] in {'confirmed','partial'} else r for r in value['requirements']]
+            value['requirements']=precision(run,value['requirements'],require_review=True)
             value['counts']=counts(value['requirements'])
             for book in value.get('book_states',[]):
-                if book['status']=='reviewed':book['counts']=counts([r for r in value['requirements'] if r.get('book_id')==book['book_id']])
+                if book['status'] not in {'reviewed','partial_review'}:
+                    continue
+                rows=[r for r in value['requirements'] if r.get('book_id')==book['book_id']]
+                book['counts']=counts(rows)
+                if any(r.get('scope_validation_pending') for r in rows):
+                    book['status']='partial_review'
         return value
     path=run/'analysis/prepared_background/report.json'
     if not path.is_file():return {}

@@ -1,4 +1,6 @@
 """Source-bound native extraction with bounded repairs; no demonstration-specific inputs."""
+
+from prompt_store import prompt_text
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
@@ -115,14 +117,8 @@ def run(effort, limit, inputs=None, output=None, progress=None, max_tokens=2048,
             # Preserve the first response and exact repair request separately.
             stamp=str(time.time_ns());original=dict(output,seconds=round(time.perf_counter()-tick,3))
             atomic_json(folder/'prior_attempts'/(record['id']+'_'+stamp+'.response.json'),original)
-            feedback=('Your previous output failed validation: '+output.get('error','Invalid schema')+
-                '. Return only the corrected JSON object, no preface or Markdown. '
-                'Every token span must satisfy 0 <= start < end <= '+str(len(record['tokens']))+'. '
-                'type_scopes indices refer to participants within THAT event, never token indices. '
-                'Every event needs types and type_scopes arrays, even when empty. '
-                'Every event must belong to a claim; claim evidence must contain its event spans. '
-                'Use only the exact allowed vocabulary from the system instructions. '
-                'Check the supplied token indices again; do not invent or remove scientific facts to pass validation.')
+            feedback=(prompt_text("native_extraction", "validation_error_prefix")+output.get('error',prompt_text("native_extraction", "validation_error_default"))+
+                prompt_text("native_extraction", "json_and_span_limit_prefix")+str(len(record['tokens']))+prompt_text("native_extraction", "participant_and_claim_rules"))
             repair_messages=messages+[dict(role='assistant',content=output['raw']),dict(role='user',content=feedback)]
             repair_key=fingerprint(dict(parent_request=key,messages=repair_messages))
             atomic_json(folder/'repairs'/(record['id']+'_'+stamp+'.request.json'),dict(key=repair_key,messages=repair_messages))

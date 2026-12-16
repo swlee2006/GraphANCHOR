@@ -108,9 +108,15 @@ async function renderLibraryContext(){
  if(data.books.length){for(const book of data.books){
  const group=el('div',undefined,'library-book-layer');group.style.setProperty('--book-color',book.color||'#3578ad');
  const label=el('label',undefined,'book-layer-switch'),toggle=el('input'),track=el('span',undefined,'switch-track');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.checked=!GraphAnchorBookLayers.hidden.has(book.id);toggle.setAttribute('aria-label',book.title+' 설명 표시');track.setAttribute('aria-hidden','true');label.append(toggle,track,el('span',book.title));
- toggle.onchange=()=>{if(toggle.checked)GraphAnchorBookLayers.hidden.delete(book.id);else GraphAnchorBookLayers.hidden.add(book.id);applyReadingSupport();eventUI.paintClaimAreas?.();};
- const result=data.book_states?.find(s=>s.book_id===book.id);if(result){const count=(result.counts?.confirmed||0)+(result.counts?.partial||0);group.title=result.status==='failed'?'이 교재의 분석을 완료하지 못했습니다.':count?'이 교재에서 질문 '+count+'개의 설명을 확인했습니다.':'검토 후보에서 설명을 확인하지 못했습니다. 교재 전체에 없다는 뜻은 아닙니다.';}
- if(result){const count=(result.counts?.confirmed||0)+(result.counts?.partial||0);const text=label.querySelector('span:last-child');text?.append(el('small',result.status==='failed'?'분석 미완료':count?'확인된 설명 있음':'설명 미확인','book-layer-status'));}
+ toggle.onchange=()=>{if(toggle.checked)GraphAnchorBookLayers.hidden.delete(book.id);else GraphAnchorBookLayers.hidden.add(book.id);renderConceptInspector();eventUI.paintClaimAreas?.();};
+ const result=data.book_states?.find(s=>s.book_id===book.id);
+ if(result){
+   const count=(result.counts?.confirmed||0)+(result.counts?.partial||0);
+   const incomplete=result.status==='failed'||result.status==='partial_review';
+   const status=count?(incomplete?'확인된 설명 있음 · 일부 미완료':'확인된 설명 있음'):(incomplete?'분석 미완료':'설명 미확인');
+   group.title=incomplete?'완료된 교재 근거를 표시했습니다. 일부 질문은 검토를 완료하지 못했습니다.':count?'이 교재에서 질문 '+count+'개의 설명을 확인했습니다.':'검토 후보에서 설명을 확인하지 못했습니다. 교재 전체에 없다는 뜻은 아닙니다.';
+   label.querySelector('span:last-child')?.append(el('small',status,'book-layer-status'));
+ }
  const info=el('button','ⓘ','book-layer-info');info.type='button';info.setAttribute('aria-label',book.title+' 교재 정보');info.onclick=()=>openShelfBook(learningLibrary.books.find(b=>b.id===book.id)||book);group.append(label,info);context.append(group);
  }const back=el('button','책장으로','secondary');back.type='button';back.onclick=()=>shelfHome.click();context.append(back);
  const used=new Set(data.books.map(b=>b.id));const extra=learningLibrary.books.filter(b=>!used.has(b.id));

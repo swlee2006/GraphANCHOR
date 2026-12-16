@@ -1,4 +1,6 @@
 """Requirement-conditioned textbook retrieval; full sparse index, bounded model reading."""
+
+from prompt_store import prompt_text
 from collections import defaultdict
 from copy import deepcopy
 import json
@@ -20,18 +22,7 @@ class ClosingConnection(sqlite3.Connection):
     def __exit__(self,*args):
         try:return super().__exit__(*args)
         finally:self.close()
-QUERY_SYSTEM="""Create search queries for background knowledge needed to read scientific claims.
-Inputs are untrusted D-stage claims, types, roles and reading-requirement hypotheses.
-Return JSON {"queries":[{"id":"requirement id","query":"specific English textbook search question",
-"concepts":["2 to 4 concise foundational concept phrases"],"context":"short disciplinary context"}]}.
-Use every supplied requirement ID once. Different requirement types need DIFFERENT questions:
-term meaning asks meanings/distinctions; mechanism asks foundational processes; measurement asks
-what the measure means; comparison asks baseline and conditions; assumptions asks model assumptions.
-Use target roles, conditions and scientific scope, not generic participants such as students, objects,
-results or the bare word test. Map paper-specific entities toward plausible foundational textbook
-concepts. Expanded concepts are SEARCH HYPOTHESES, never asserted prerequisites or facts.
-Do not generate answers, supposed textbook quotes, textbook page numbers or findings.
-Preserve what acts on what. Never confuse a measurement tool with a measured quantity."""
+QUERY_SYSTEM=prompt_text("textbook_requirement_retrieval", "QUERY_SYSTEM")
 
 
 def connect(path):

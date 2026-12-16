@@ -81,6 +81,13 @@ def rank_for_views(propositions, events=None, abstract=None,*,paper_path=None,fi
         ranking['sources']['paper'],count=balance(ranking['sources']['paper'],roles)
         ranking.update(method='paper_content_role_reviewed_selection',recommended_limit=count or None,
             content_roles=dict(status='classified',counts=roles['counts'],policy=roles['policy']))
-    else:ranking['content_roles']=dict(status='not_classified',policy='fallback_abstract_ranking_no_invented_roles')
+    elif roles:
+        for row in ranking['sources']['paper']:
+            role=roles['sentences'].get(row['proposition_id'])
+            if role:
+                row['content_role']=role
+        ranking['content_roles']=dict(status='classified',counts=roles['counts'],policy='fallback_ranking_with_source_bound_roles')
+    else:
+        ranking['content_roles']=dict(status='not_classified',policy='fallback_abstract_ranking_no_invented_roles')
     ranking["candidate_pool"]="map_eligible_paper_propositions" if eligible is not None else "raw_only_no_event_analysis"
     return ranking

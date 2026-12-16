@@ -191,7 +191,9 @@ function openReadingSupportLocation(part,claim){
   if(!part.source?.quote)return false;
   eventUI.selectedConcept=null;
   if(!sharedReadingComparison.active){
-    pendingReadingSupportLocation=null;selectConceptClaim(claim);
+    pendingReadingSupportLocation=null;
+    readingSupport.selected={run:state.run,claim,preparationId:part.preparationId,targetSpan:part.targetSpan,graphSpans:part.graphSpans,partialScope:part.partialScope};
+    selectConceptClaim(claim);
     openReadingSupportInInspector(part);return true;
   }
   pendingReadingSupportLocation={run:state.run,claim,source:part.source,preparationId:part.preparationId};
@@ -221,7 +223,32 @@ function highlightReadingSupportLocation(){
 }
 
 function openReadingSupportInInspector(part){
-  if(part.relatedPreparationIds?.length>1)for(const item of eventDetails.querySelectorAll('[data-preparation-id]'))if(part.relatedPreparationIds.includes(item.dataset.preparationId)){let ancestor=item.parentElement;while(ancestor&&ancestor!==eventDetails){if(ancestor.tagName==='DETAILS')ancestor.open=true;ancestor=ancestor.parentElement;}}
+  if(part.relatedPreparationIds?.length&&part.contributions?.length){
+    const claim=eventUI.result?.claims.find(c=>c.event_id===part.claim);
+    const unit=readingSupport.value?.knowledge.find(u=>u.id===claim?.proposition_id);
+    let scoped=false;
+    const passages=readingTextbookPassages((unit?.preparation||[]).flatMap(row=>{
+      if(!part.relatedPreparationIds.includes(row.id))return [];
+      const aspects=new Set(part.contributions.filter(c=>c.preparationId===row.id).flatMap(c=>c.aspectLabels||[]));
+      if(!Array.isArray(row.graph_evidence)||!aspects.size)return [row];
+      scoped=true;
+      const sources=row.sources?.length?row.sources:[row.source];
+      return row.graph_evidence.filter(link=>aspects.has(link.span)&&sources[link.source]).map(link=>
+        ({...row,source:sources[link.source],sources:[sources[link.source]],graph_spans:[link.span]}));
+    }));
+    if(passages.length&&(scoped||part.relatedPreparationIds.length>1)){
+      const selected=el('section',undefined,'reading-clicked-background');selected.id='reading-clicked-background';
+      selected.append(el('h4','선택한 부분의 교과서 근거 · '+passages.length+'곳'));
+      for(const [index,{source,rows}] of passages.entries()){
+        const card=el('article',undefined,'readiness-preparation-item');
+        const spans=[...new Set(rows.flatMap(row=>row.graph_spans?.length?row.graph_spans:[row.target_span]).filter(Boolean))];
+        if(spans.length)card.append(el('small',spans.join(' · '),'readiness-scope-label'));
+        card.append(compactSourceEvidence({...source,evidence_group:index+1},index,true));selected.append(card);
+      }
+      document.getElementById('concept-selected-sentence')?.after(selected);
+      eventDetails.scrollTop=0;icons();return;
+    }
+  }
   const sources=[...eventDetails.querySelectorAll('#reading-support-evidence .readiness-source')];
   const matches=node=>node.querySelector('blockquote')?.textContent===part.source.quote;
   let source=sources.find(node=>matches(node)&&node.closest('[data-preparation-id]')?.dataset.preparationId===part.preparationId)||sources.find(matches);
@@ -238,6 +265,9 @@ function openReadingSupportInInspector(part){
     if(!source.isConnected||!eventUI.active)return;
     source.focus({preventScroll:true});
     if(innerWidth<=650)item.scrollIntoView({block:'start'});
-    else eventDetails.scrollTop+=item.getBoundingClientRect().top-eventDetails.getBoundingClientRect().top-16;
+    else {
+      const quoteHeight=document.getElementById('concept-selected-sentence')?.offsetHeight||0;
+      eventDetails.scrollTop+=item.getBoundingClientRect().top-eventDetails.getBoundingClientRect().top-quoteHeight-16;
+    }
   });
 }

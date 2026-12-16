@@ -1,26 +1,12 @@
 """Foundational search hypotheses, distinct from the paper's own protocol."""
+
+from prompt_store import prompt_text
 from copy import deepcopy
 from stable_qwen import fingerprint
 from background_requirements import CATEGORIES,QUESTIONS,AFFINITY,rank_requirement_candidates
 
 POLICY='index_pages_foundations_v7'
-SCOPE_INSTRUCTIONS='''
-For these foundation tasks also return scope_match and scope_note for every answer.
-scope_match: same_scope | general_principle | different_scope | unknown.
-scope_note: one brief Korean explanation of applicability using only source evidence.
-First identify the exact TARGET component explained, using evidence_target. It is NOT
-necessary to explain the whole finding. A general physical/biological principle can
-explain a named component across applications, but sharing a label cannot establish this.
-Check the entity/process, system/population, direction, conditions and measurement meaning.
-Do not treat a definition of a differently scoped system as a partial explanation merely
-because the name matches. different_scope requires scope_mismatch; unknown cannot be
-direct/partial. Positive answers need same_scope or general_principle. State in limitation
-what remains unexplained; do not invent necessary prerequisites or learner proficiency.
-TARGET is ONLY the top-level target.quote. CANDIDATE quotes are never target evidence.
-When target_anchor is supplied, evidence_target must contain that exact anchor from TARGET.
-Judge each candidate's contribution to that component, not whether it defines every search
-concept or reproduces the paper-specific experiment. Search concepts are hypotheses.
-'''
+SCOPE_INSTRUCTIONS=prompt_text("textbook_foundations", "SCOPE_INSTRUCTIONS")
 
 
 def broaden_plan(plan):

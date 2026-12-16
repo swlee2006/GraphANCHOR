@@ -1,14 +1,14 @@
 "use strict";
 
 // Reviewed textbook support lives in the existing proposition map and inspector.
-const readingSupport={run:null,value:null,request:0,overlay:true,projection:null,error:null};
+const readingSupport={run:null,value:null,request:0,overlay:true,projection:null,error:null,selected:null};
 const readinessLabels={covered:'설명 확인',partial:'일부 설명',unconfirmed:'검토 후보로 설명 미확인',pending:'미검토',failed:'분석 실패·보류'};
 const supportOverlay=el('input');supportOverlay.id='reading-support-overlay';supportOverlay.type='checkbox';supportOverlay.checked=true;
 const supportToggle=el('label',undefined,'reading-display-option');supportToggle.append(supportOverlay,el('span','교과서 설명 겹쳐 보기'));
 const supportBack=el('button',undefined,'icon-button');supportBack.type='button';supportBack.id='reading-support-overview';supportBack.title='전체 지도에 맞추기';supportBack.setAttribute('aria-label','전체 지도에 맞추기');
 const supportFitIcon=el('i');supportFitIcon.dataset.lucide='scan';supportBack.append(supportFitIcon);
 supportBack.onclick=async()=>{if(eventUI.target){eventUI.target='';eventUI.pendingTarget=null;await loadEvents();}clearConceptFocus();fitConceptMap();};
-supportOverlay.onchange=()=>{readingSupport.overlay=supportOverlay.checked;const comparison=document.getElementById('comparison-paper-overlay');if(comparison)comparison.checked=readingSupport.overlay;applyReadingSupport();eventUI.paintClaimAreas?.();};
+supportOverlay.onchange=()=>{readingSupport.overlay=supportOverlay.checked;const comparison=document.getElementById('comparison-paper-overlay');if(comparison)comparison.checked=readingSupport.overlay;renderConceptInspector();eventUI.paintClaimAreas?.();};
 claimAreaToggle.lastChild.textContent='핵심 문장 영역';
 eventControls.prepend(supportToggle,supportBack);
 const supportHint=el('p','문장에 마우스를 올려 지도에서 위치를 찾고, 클릭해 교과서가 설명하는 구절과 남은 부분을 살펴보세요.','reading-support-hint');eventControls.after(supportHint);
@@ -62,10 +62,17 @@ function applyReadingSupport(){
     colorsByNode.forEach((values,id)=>{const n=cy.getElementById(id);if(!n.hasClass('textbook-explained-node')&&!n.hasClass('textbook-supported-facet'))return;const colors=[...values].slice(0,4);n.style({'background-color':colors[0],'border-color':colors[0]});if(colors.length>1){n.style('pie-size','100%');colors.forEach((c,i)=>{n.style('pie-'+(i+1)+'-background-color',c);n.style('pie-'+(i+1)+'-background-size',100/colors.length);});}});
   }
   eventLegend.replaceChildren();
-  for(const [color,label] of [['#939b98','논문의 개념 · 붉은 영역은 핵심 문장'],['#3578ad','교재색 = 확인된 설명 · 여러 색은 복수 교재 근거']]){
+  for(const [color,label] of [['#939b98','논문의 개념 · 붉은 영역은 핵심 문장'],['#3578ad','문장 번호 옆 점 = 교재 근거 있음 · 확대하면 설명 범위 표시']]){
     const span=el('span'),mark=el('b');mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
   }
-  const supportMessage=projection.parts.length?'교재색 구역에서 어떤 책이 설명하는지 확인하세요.':saved?'검토한 후보에서 설명을 확인하지 못했습니다. 교재 전체에 해당 지식이 없다는 뜻은 아닙니다.':readingSupport.error?'교과서 설명을 불러오지 못했습니다.':'교과서 설명을 확인하는 중입니다.';
+  let supportMessage;
+  if(!readingSupport.overlay) supportMessage='교재 설명 표시가 꺼져 있습니다.';
+  else if(projection.parts.length) supportMessage='교재 근거가 있는 핵심 문장 '+new Set(projection.parts.map(p=>p.claim)).size+'개. 문장을 선택하면 설명 범위를 볼 수 있습니다.';
+  else if(projection.allParts.length) supportMessage='선택한 교재의 설명 표시가 꺼져 있습니다.';
+  else if(readingSupport.error) supportMessage='교재 설명을 불러오지 못했습니다.';
+  else if(saved&&projection.pending) supportMessage='일부 문장의 교재 설명 검토가 완료되지 않았습니다.';
+  else if(saved) supportMessage='검토한 후보에서 교재 설명을 확인하지 못했습니다.';
+  else supportMessage='교재 설명을 확인하는 중입니다.';
   const incompletePaper=saved?.analysis?.extraction?.failed||0;
   eventStatus.textContent='핵심 문장 '+value.claims.length+'개 · '+supportMessage+(projection.pending?' 아직 배경 검토가 끝나지 않은 문장 '+projection.pending+'개가 있습니다.':'')+(incompletePaper?' 논문 분석 미완료 '+incompletePaper+'문단.':'');
   const a=saved?.analysis;
@@ -80,12 +87,15 @@ function renderReadingSupport(){
   if(!unit){core.append(el('small','이 문장의 교과서 설명 범위는 아직 확인하지 못했습니다.'));return;}
   // Preserve linked source text and its existing concept-hover handlers.
   const quote=core.querySelector('.workspace-quote');
-  if(quote){markReadingSupportText(quote,unit);if(unit.coverage.covered.length&&!quote.querySelector('[data-support]'))core.append(el('small','관련 배경 설명은 있지만 정확히 설명되는 구절 범위를 확정하지 못해 지도와 문장 전체를 파랗게 칠하지 않았습니다.'));}
+  const selection=readingSupport.selected;
+  const visibleSelection=readingSupport.overlay&&selection?.run===state.run&&selection.claim===claim.event_id&&
+    readingSupport.projection?.parts.some(part=>part.preparationId===selection.preparationId||part.relatedPreparationIds?.includes(selection.preparationId));
+  if(quote){markReadingSupportText(quote,unit,visibleSelection?selection:null);if(unit.coverage.covered.length&&!quote.querySelector('[data-support]'))core.append(el('small','관련 배경 설명은 있지만 정확히 설명되는 구절 범위를 확정하지 못해 지도와 문장 전체를 파랗게 칠하지 않았습니다.'));}
   eventDetails.querySelector('.workspace-coverage')?.remove();
   const evidence=renderReadinessUnit(unit);evidence.id='reading-support-evidence';
   const duplicate=evidence.querySelector('.readiness-quote');duplicate?.remove();core.after(evidence);icons();
 }
-function markReadingSupportText(root,unit){
+function markReadingSupportText(root,unit,selection=null){
   const text=root.textContent;if(text!==unit.quote)return;
   const ranges=[];
   for(const row of unit.coverage.covered||[])for(const part of row.target_parts||[]){
@@ -97,12 +107,21 @@ function markReadingSupportText(root,unit){
     if(!eventUI.result?.nodes.some(n=>n.kind==='concept'&&n.label.normalize('NFKC').toLowerCase()===r.target_span.normalize('NFKC').toLowerCase()))continue;
     const start=text.indexOf(r.target_span);if(start>=0&&text.lastIndexOf(r.target_span)===start)ranges.push([start,start+r.target_span.length]);
   }
+  const selectedSpans=selection?.graphSpans??[selection?.targetSpan];
+  for(const selected of selectedSpans){
+    const start=selected?text.indexOf(selected):-1;
+    if(start>=0&&text.lastIndexOf(selected)===start)ranges.push([start,start+selected.length,selection.partialScope?'partial':'covered',true]);
+  }
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];let node,offset=0;
   while((node=walker.nextNode())){nodes.push({node,start:offset,end:offset+node.textContent.length});offset+=node.textContent.length;}
   for(const item of nodes){
     const cuts=[...new Set([item.start,item.end,...ranges.flatMap(r=>r).filter(x=>x>item.start&&x<item.end)])].sort((a,b)=>a-b),fragment=document.createDocumentFragment();
     for(let i=1;i<cuts.length;i++){const a=cuts[i-1],b=cuts[i],covered=ranges.some(r=>r[0]<=a&&r[1]>=b);
-      const span=el('span',text.slice(a,b));if(covered)span.dataset.support='covered';fragment.append(span);}
+      const span=el('span',text.slice(a,b));
+      const focus=ranges.find(r=>r[3]&&r[0]<=a&&r[1]>=b);
+      if(covered)span.dataset.support=focus?.[2]||'covered';
+      if(focus)span.dataset.selectedEvidence='true';
+      fragment.append(span);}
     item.node.replaceWith(fragment);
   }
 }
@@ -259,6 +278,20 @@ function compactSourceEvidence(source,index,multiple){
   if(source.textbook){block.style.setProperty('--book-color',GraphAnchorBookLayers.color(source.textbook.id));const book=el('button',source.textbook.title+' · 다시 펼치기','library-evidence-link');book.type='button';book.dataset.bookId=source.textbook.id;book.onclick=()=>button.click();block.append(book);reference.textContent=(multiple?'근거 '+(source.evidence_group||index+1)+' · ':'')+shortPath+' · PDF '+source.textbook.page+'쪽';}
   block.append(el('blockquote',source.quote),location);return block;
 }
+function readingTextbookPassages(requirements){
+  const passages=new Map();
+  for(const row of requirements){
+    if(!['confirmed','partial'].includes(row.status)||!row.source?.quote||row.not_for_preparation)continue;
+    const book=row.book_id||row.source.textbook?.id||'legacy';
+    if(GraphAnchorBookLayers.hidden.has(book))continue;
+    for(const source of row.sources?.length?row.sources:[row.source]){
+      const key=JSON.stringify([source.textbook?.id||book,source.textbook?.page||source.pdf_page,source.quote.normalize('NFKC').replace(/\s+/g,' ').trim()]);
+      if(!passages.has(key))passages.set(key,{source,rows:[]});
+      passages.get(key).rows.push(row);
+    }
+  }
+  return [...passages.values()];
+}
 function renderReadinessUnit(unit){
   const card=el('article',undefined,'readiness-knowledge');card.dataset.status=unit.coverage.status;card.dataset.knowledgeId=unit.id;
   const nav=el('div',undefined,'readiness-detail-actions');
@@ -283,7 +316,9 @@ function renderReadinessUnit(unit){
   }
   if(!supporting.length)support.append(el('p','아직 연결이 확인된 뒷받침 문장이 없습니다. 논문에 근거가 없다는 뜻은 아닙니다.'));
   support.append(el('small','논문 저자가 제시한 설명·근거입니다. 교과서의 설명 범위에는 포함하지 않습니다.'));
-  card.append(support,el('h4','교과서 배경 지식','readiness-background-heading'));
+  const citations=readingTextbookPassages(unit.preparation||[]);
+  const count=citations.length?' · 근거 '+citations.length+'곳':'';
+  card.append(support,el('h4','교과서 배경 지식'+count,'readiness-background-heading'));
   const requirements=(unit.preparation||[]).filter(r=>!r.not_for_preparation);
   if(!requirements.length){
     for(const [index,row] of unit.coverage.covered.entries()){
@@ -305,7 +340,14 @@ function renderReadinessUnit(unit){
       if(book){item.style.setProperty('--book-color',book.color);const label=el('small',book.title,'evidence-book-name');item.append(label);}
       if(supported){
         item.dataset.confirmed='true';item.dataset.explanationScope=r.status;
-        if(r.status==='partial')item.append(el('small','일부 답변 확인','readiness-scope-label'));
+        if(r.status==='partial')item.append(el('small','일부 설명','readiness-scope-label'));
+        const geometry=readingSupport.projection?.parts.find(part=>part.claim===eventUI.focusClaim&&
+          (part.preparationId===r.id||part.relatedPreparationIds?.includes(r.id)));
+        if(geometry&&r.target_span){
+          const onMap=el('button','설명 위치 보기','secondary reading-evidence-position');onMap.type='button';
+          onMap.onclick=()=>openReadingSupportLocation({...geometry,source:r.source,targetSpan:r.target_span,graphSpans:r.graph_spans,preparationId:r.id},geometry.claim);
+          item.append(onMap);
+        }
         const sources=r.sources?.length?r.sources:[r.source];item.append(compactSourceEvidence(sources[0],0,sources.length>1));
         if(sources.length>1){const additional=el('details',undefined,'readiness-more-sources');additional.append(el('summary','함께 읽을 교재 근거 '+(sources.length-1)+'곳'));for(const [i,source] of sources.slice(1).entries())additional.append(compactSourceEvidence(source,i+1,true));item.append(additional);}
       }else item.append(el('small','검토 후보에서 설명을 확인하지 못했습니다.','readiness-scope-label'));

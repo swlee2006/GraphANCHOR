@@ -1,4 +1,6 @@
 """Lossless aliases for E transport; semantic labels and exact evidence stay intact."""
+
+from prompt_store import prompt_text
 import json
 
 
@@ -19,40 +21,15 @@ def compact_messages(goal,system):
         uid=c['unit']['id']
         if uid not in candidate_ids:candidate_ids[uid]=len(candidates);candidates.append(unit(c['unit']))
         tasks.append(dict(i=i,q=next(j for j,x in enumerate(questions) if x['id']==q['id']),c=candidate_ids[uid]))
-    instruction=system.split('Return JSON')[0]+"""
-Return JSON {"a":[[i,status,function,aspect,note,limit,target_evidence,candidate_evidence,target_frames,candidate_frames],...]}.
-i is the EXACT integer task i from tasks. Each row has exactly TEN entries.
-Use the full status and function labels listed above; never invent labels.
-Status has ONLY five values: direct, partial, related, scope_mismatch, insufficient.
-related_only is a FUNCTION label, NEVER a status. Keep these two columns distinct.
-aspect: short Korean component name; note and limit: at most one brief sentence each.
-Keep technical terms in their original language when a translation is uncertain.
-Evidence entries are short EXACT source substrings, not translations or paraphrases.
-Frame entries are integer i indices from the corresponding source's frames, not role indices.
-Use every task once. Empty frame lists preserve uncertainty; partial answers require a limit.
-Do not output source IDs, repeat source quotations in notes, or add any other fields.
-"""
+    instruction=system.split(prompt_text("reading_question_wire", "base_schema_delimiter"))[0]+prompt_text("reading_question_wire", "compact_answer_schema")
     # The original schema enumerates functions after the Return JSON marker.
-    instruction+='\nFunctions: defines_term, explains_mechanism, describes_method, evidence_for, elaborates, qualifies, contrasts, related_only, undetermined.\n'
+    instruction+=prompt_text("reading_question_wire", "compact_answer_rules")
     if any(q.get('alignment_required') for q in questions):
         from textbook_foundations import SCOPE_INSTRUCTIONS
-        instruction=instruction.replace('candidate_frames],','candidate_frames,scope_match,scope_note],').replace('exactly TEN entries','exactly TWELVE entries')
-        instruction+=SCOPE_INSTRUCTIONS+'\nUse TWELVE array entries, never object answers.\n'
+        instruction=instruction.replace('candidate_frames],',prompt_text("reading_question_wire", "aligned_frame_fields")).replace(prompt_text("reading_question_wire", "original_array_shape"),prompt_text("reading_question_wire", "aligned_array_shape"))
+        instruction+=SCOPE_INSTRUCTIONS+prompt_text("reading_question_wire", "aligned_array_instruction")
     if all(q.get('evidence_mode')=='frames_v1' for q in questions):
-        instruction=system.split('Return JSON')[0]+SCOPE_INSTRUCTIONS+'''
-FRAME REFERENCE OUTPUT CONTRACT: do NOT copy source quotations into the answer.
-Return JSON {"a":[[i,status,function,aspect,note,limit,target_frames,candidate_frames,scope_match,scope_note],...]}.
-Every row has EXACTLY TEN entries. Frame lists contain integer i values from that source.
-The program will use target_anchor as the target evidence and recover candidate evidence
-from the selected original D frames. Do not output quotation fields or invent frame indices.
-Status ONLY direct, partial, related, scope_mismatch, insufficient.
-Functions: defines_term, explains_mechanism, describes_method, evidence_for, elaborates,
-qualifies, contrasts, related_only, undetermined. Use each task once.
-When a question asks for a mechanism, a bare definition/property is related, not an
-explanation of the process. Different processes or reference strands cannot be equated
-unless the supplied text actually states a shared principle. Do not invent that principle.
-Use concise Korean notes. Preserve uncertainty and the limits of component explanations.
-'''
+        instruction=system.split(prompt_text("reading_question_wire", "alignment_schema_delimiter"))[0]+SCOPE_INSTRUCTIONS+prompt_text("reading_question_wire", "alignment_answer_schema")
     payload=dict(target=unit(goal['target']),questions=[{k:q[k] for k in ('kind','purpose','question','focus','preferred_source','answer_types')} | ({'target_anchor':q['target_anchor']} if q.get('target_anchor') else {}) for q in questions],
         candidates=candidates,tasks=tasks)
     return [dict(role='system',content=instruction),dict(role='user',content=json.dumps(payload,ensure_ascii=False))]

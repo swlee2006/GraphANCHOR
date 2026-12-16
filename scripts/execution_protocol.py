@@ -33,9 +33,17 @@ def write_protocol(run,cache_policy='exact',thinking='server_default'):
     if not model:raise ValueError('Configure the model before starting analysis')
     import reading_prompts,kg_native_qwen,topdown_paragraphs,paper_content_roles,paper_claim_relations,paper_support
     prompts={name:fingerprint(getattr(reading_prompts,name)) for name in ['PLAN','DISCOVER','TRIAGE','REVIEW','ADJUDICATE','PRECISION','GAP_PLAN','ADAPT']}
-    prompts.update(D=fingerprint(kg_native_qwen.SYSTEM+topdown_paragraphs.PARAGRAPH_INSTRUCTIONS),content_roles=fingerprint(paper_content_roles.SYSTEM),paper_relations=fingerprint(paper_claim_relations.SYSTEM),paper_support=fingerprint(paper_support.SYSTEM))
+    from prompt_store import paragraph_example, structured_prompt
+    prompts.update(
+        D=fingerprint(kg_native_qwen.SYSTEM + topdown_paragraphs.PARAGRAPH_INSTRUCTIONS + paragraph_example()),
+        content_roles=fingerprint([paper_content_roles.SYSTEM, paper_content_roles.SELECT, structured_prompt("paper_roles_and_selection")]),
+        paper_relations=fingerprint([structured_prompt("paper_relations"), paper_claim_relations.FINAL]),
+        paper_support=fingerprint(paper_support.SYSTEM),
+        bookshelf_questions=fingerprint(structured_prompt("paper_needs")),
+        bookshelf_evidence=fingerprint(structured_prompt("book_evidence")),
+    )
     root=Path(__file__).parent
-    code={name:digest(root/name) for name in ['book_background.py','book_relevance.py','book_palette.py','compare_textbooks.py','learning_library.py','kg_native_identity.py','proposition_pipeline.py','pdf_blocks.py','atomic_claims.py','topdown_paragraphs.py','extraction_validation.py','extraction_recovery.py','native_extraction.py','paper_content_roles.py','paper_claim_relations.py','paper_support.py','table_passages.py','textbook_catalog.py','execution_protocol.py','reading_prompts.py','paper_structure.py','kg_native_qwen.py','kg_native_demo_build.py','native_document_pipeline.py','prepared_background.py','reading_foundations.py','background_explanation_precision.py','textbook_requirement_retrieval.py']}
+    code={name:digest(root/name) for name in ['prompt_store.py','prompt_texts.json','book_background.py','book_relevance.py','book_palette.py','compare_textbooks.py','learning_library.py','kg_native_identity.py','proposition_pipeline.py','pdf_blocks.py','atomic_claims.py','topdown_paragraphs.py','extraction_validation.py','extraction_recovery.py','native_extraction.py','paper_content_roles.py','paper_claim_relations.py','paper_support.py','table_passages.py','textbook_catalog.py','execution_protocol.py','reading_prompts.py','paper_structure.py','kg_native_qwen.py','kg_native_demo_build.py','native_document_pipeline.py','prepared_background.py','reading_foundations.py','background_explanation_precision.py','textbook_requirement_retrieval.py']}
     snapshot=run/'analysis/code_snapshots'/fingerprint(code)
     snapshot.mkdir(parents=True,exist_ok=True)
     for name in code:(snapshot/name).write_bytes((root/name).read_bytes())

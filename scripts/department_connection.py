@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """Local API connection; secrets stay in macOS Keychain or Windows Credential Manager."""
+
+from prompt_store import prompt_text
 import argparse
 import getpass
 import hashlib
@@ -97,7 +99,7 @@ def probe():
     started=time.perf_counter()
     with make_client(config,secret,timeout=90) as client:
         result=client.chat.completions.create(model=config["model"],
-            messages=[dict(role="user",content="Reply with only OK.")],
+            messages=[dict(role="user",content=prompt_text("department_connection", "probe_reply"))],
             temperature=0,max_tokens=256,reasoning_effort="low")
     choice=result.choices[0]
     report=dict(api_reachable=True,requested_model=config["model"],served_model=result.model,

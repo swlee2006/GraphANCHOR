@@ -1,6 +1,6 @@
 """Local learned-textbook library; immutable run snapshots retain original page provenance."""
 from pathlib import Path
-import hashlib,json,shutil,threading,time
+import hashlib,json,re,shutil,threading,time
 import fitz
 from functools import lru_cache
 from kg_bundle import digest
@@ -21,6 +21,12 @@ def publisher_heading(pdf,page):
         if start>page:break
         stack={k:v for k,v in stack.items() if k<level};stack[level]=title.strip()
     return [stack[k] for k in sorted(stack)]
+
+
+def is_answer_appendix(pdf,page):
+    """Use the publisher's outline when the search catalog omits back matter."""
+    return any(re.search(r'^(?:Answer Key|Answers|Appendix\s+[A-Z]\s+Answers)(?:\b|$)', label,re.I)
+               for label in publisher_heading(pdf,page))
 
 class LearningLibrary:
     def __init__(self,run_root):

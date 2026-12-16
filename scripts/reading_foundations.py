@@ -2,6 +2,8 @@
 
 Saved source-bound supplements extend existing results; GET requests never call a model.
 """
+
+from prompt_store import prompt_text
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -17,16 +19,17 @@ AUDIT=REVIEW
 PROMPT_KEY = fingerprint([VERSION, DISCOVER, PLAN, REVIEW, AUDIT, ADJUDICATE,'scientific_abbreviations_v1','foundation_reasoning_low','independent_batches4','plan_batches2','question_intent_tokens_v2','bullet_procedures_retained'])
 
 
-def safe_call(folder,stage,system,payload,max_tokens=7168,thinking_mode='server_default'):
+def safe_call(folder,stage,system,payload,max_tokens=7168,thinking_mode='server_default', *, json_parser=None):
     """One bounded JSON repair, retaining raw failures in the existing request log."""
     import time
     from prepared_background import call
     failed=[]
+    options = {} if json_parser is None else {"json_parser": json_parser}
     for attempt in range(2):
         started=time.perf_counter()
         try:
             value,cost=call(folder,stage+('_json_repair' if attempt else ''),system+(
-                '\nThe previous response was invalid or incomplete JSON. Return strictly valid JSON only. Keep explanations concise. Escape double quotes inside strings; no unescaped quotation marks or trailing commentary.' if attempt else ''),payload,min(14336,max_tokens*2) if attempt else max_tokens,thinking_mode=thinking_mode)
+                prompt_text("reading_foundations", "shared_json_repair") if attempt else ''),payload,min(14336,max_tokens*2) if attempt else max_tokens,thinking_mode=thinking_mode,**options)
             return value,dict(cost,requests=cost['requests']+len(failed),seconds=cost['seconds']+sum(failed),json_retries=len(failed))
         except (ValueError,TypeError):
             failed.append(round(time.perf_counter()-started,3))
@@ -51,7 +54,7 @@ def base_key(report):
                         report['targets'], report['requirements']])
 
 
-def candidate_passages(database, requirement, target, limit=8):
+def candidate_passages(database, requirement, target, limit=8, *, exclude_page=None):
     """Reserve slots for distinct search channels instead of one term's top fragments."""
     from prepared_background import rank_sources
     from textbook_requirement_retrieval import connect, search, assemble_passages, vocabulary_anchors, referenced_passages
@@ -67,13 +70,16 @@ def candidate_passages(database, requirement, target, limit=8):
             channels.append(assemble_passages(database, referenced_passages(con, pages, ' '.join(requirement['terms']), limit=3)))
     # Table cells carry row identity that is otherwise lost when another
     # fragment on the same page consumes the page-diversity quota.
-    table_rows=[r for r in ranked if r.get('extra',{}).get('source')=='publisher_table_cell'][:min(2,limit)]
+    table_rows=[r for r in ranked if r.get('extra',{}).get('source')=='publisher_table_cell'
+                and (exclude_page is None or not exclude_page(r['page']))][:min(2,limit)]
     out=list(table_rows);seen={r['id'] for r in out};pages=Counter(r['page'] for r in out)
     for index in range(max([len(c) for c in channels] or [0])):
         for channel in channels:
             if index >= len(channel):
                 continue
             row = channel[index]
+            if exclude_page is not None and exclude_page(row['page']):
+                continue
             import re
             heading=row.get('heading','');text=row['text'].strip()
             if re.search(r'(?:^| > )(?:Preface|About OpenStax|References|Bibliography|Answer Key|Review Questions|Critical Thinking Questions|Visual Connection Questions|Key Terms)(?:$| > )',heading,re.I):continue
@@ -104,6 +110,10 @@ def validate_answers(value, jobs, book_hash):
                 continue
             if not 1 <= len(evidence) <= 3:
                 raise ValueError('Need 1-3 exact sources')
+            if job['requirement']['intent']=='why' and row.get('relation')=='explains_process':
+                # A process can give a limited causal premise for a why question.
+                # Preserve the limitation and let the final PDF/scope review decide.
+                row=dict(row,state='partial',answer='partial',scope='general_principle',relation='provides_principle')
             sources = []
             for selected in evidence:
                 alias = str(selected['source'])
@@ -164,7 +174,7 @@ def enrich(run, base):
     queries={str(q['target']):q.get('concepts',[]) for q in discovery.get('queries',[])}
     def valid_queries(queries):return set(queries)=={str(i+1) for i in range(len(targets))} and all(isinstance(q,list) and 2<=len(q)<=6 and all(isinstance(term,str) and 2<=len(term.split())<=6 for term in q) for q in queries.values())
     if not valid_queries(queries):
-        discovery,cost=call(folder,'foundation_search_queries_repair',DISCOVER+'\nRepair the previous query schema: exactly 2-6 phrases per target and 2-6 English words per phrase. Translate paper-specific constructs into general textbook principles; do not require the book to contain the novel paper-specific mechanism.',dict(previous=discovery,targets=[dict(id=str(i+1),sentence=t['quote'],context=t['source_context'][:1000]) for i,t in enumerate(targets)]),3072);costs.append(cost)
+        discovery,cost=call(folder,'foundation_search_queries_repair',DISCOVER+prompt_text("reading_foundations", "search_query_repair"),dict(previous=discovery,targets=[dict(id=str(i+1),sentence=t['quote'],context=t['source_context'][:1000]) for i,t in enumerate(targets)]),3072);costs.append(cost)
         queries={str(q['target']):q.get('concepts',[]) for q in discovery.get('queries',[])}
         if not valid_queries(queries):raise ValueError('Invalid foundational search hypotheses')
     atomic_json(folder/'search_queries.json',dict(base_key=key,queries=queries))
@@ -192,7 +202,7 @@ def enrich(run, base):
         batch_targets=[t for t in targets if t['id'] in local_aliases.values()]
         try:requirements=validate_plan(value,batch_targets)
         except ValueError as exc:
-            repaired,cost=call(folder,'foundation_plan_repair',PLAN+'\nThe previous plan failed validation. Return all supplied target IDs, 1-3 needs each, with exactly 2-4 search phrases of at most FIVE English words each. Repair the stated error without inventing unsupported foundations.',dict(targets=local_batch,previous=value,validation_error=str(exc)),7168);spent.append(cost)
+            repaired,cost=call(folder,'foundation_plan_repair',PLAN+prompt_text("reading_foundations", "question_plan_repair"),dict(targets=local_batch,previous=value,validation_error=str(exc)),7168);spent.append(cost)
             repaired=dict(requirements=[dict(r,target=local_aliases.get(str(r.get('target')),r.get('target'))) for r in repaired.get('requirements',[])])
             requirements=validate_plan(repaired,batch_targets)
         return requirements,spent
@@ -214,7 +224,7 @@ def enrich(run, base):
         missing=[j for j in batch if j['id'] not in reviewed]
         if missing:
             repair_payload=dict(questions=[dict(payload_for(j),previous=next((r for r in value.get('reviews',[]) if str(r.get('id'))==j['id']),{})) for j in missing],validation_errors=errors)
-            fixed,repair_cost=call(folder,'foundation_schema_repair',AUDIT+'\nThe previous output failed validation. target_span MUST be an exact ENGLISH substring of TARGET, not a Korean paraphrase. Use only the enumerated relevance and intent/relation values. Do not promote uncertain evidence to fix a formatting problem.',repair_payload,7168)
+            fixed,repair_cost=call(folder,'foundation_schema_repair',AUDIT+prompt_text("reading_foundations", "foundation_answer_repair"),repair_payload,7168)
             repaired,remaining=validate_answers(fixed,missing,base['textbook_sha256']);reviewed.update(repaired)
             value['reviews']=[r for r in value.get('reviews',[]) if str(r.get('id')) not in {j['id'] for j in missing}]+fixed.get('reviews',[])
             errors=remaining

@@ -1,4 +1,6 @@
 """Expand only requirement-retrieved textbook passages, preserving the original D revision."""
+
+from prompt_store import prompt_text
 import argparse
 from collections import Counter
 import json
@@ -52,15 +54,8 @@ def query_plan(plan,folder,database=None,orientation=''):
                 for text in texts:
                     for rank,row in enumerate(search(con,text,'concept',12),1):terms[row['id']]=row;scores[row['id']]+=1/(60+rank)
             item['textbook_terms']=[dict(label=terms[id]['heading'],description=terms[id]['text']) for id in sorted(terms,key=lambda id:-scores[id])[:20]]
-        system=system.replace('"context":"short disciplinary context"','"context":"short disciplinary context","target_anchor":"short exact TARGET substring"')
-        system+='''\nChoose foundational concepts from the supplied textbook_terms whenever relevant.
-These are source-grounded dictionary CANDIDATES, not verified explanations. Do not insist on
-paper-specific labels, the study's exact protocol, or advanced names absent from the book.
-Ask about underlying definitions, processes, measurement principles or comparison baselines.
-For each requirement target_anchor must be a short verbatim phrase from its target claim,
-identifying what the background should help explain. Context/orientation is for search only.
-Do not invent a target anchor, a textbook answer, or a claim that a candidate is necessary.
-'''
+        system=system.replace(prompt_text("run_textbook_requirement_retrieval", "original_query_format"),prompt_text("run_textbook_requirement_retrieval", "adapted_query_format"))
+        system+=prompt_text("run_textbook_requirement_retrieval", "query_constraints")
     messages=[dict(role="system",content=system),dict(role="user",content=json.dumps(payload,ensure_ascii=False))]
     model=os.environ.get("OPENAI_MODEL",MODEL);key=fingerprint(dict(messages=messages,model=model,version=VERSION,generation=generation_options(mode="disabled")))
     path=folder/"query_generation.json"

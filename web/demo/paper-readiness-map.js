@@ -7,13 +7,63 @@ window.GraphAnchorBookLayers={
   id(part){return part.bookId||part.source?.textbook?.id||(this.books.size===1?[...this.books.keys()][0]:'legacy');},
   color(id){const color=this.books.get(id)?.color;return /^#[0-9a-f]{6}$/i.test(color||'')?color:'#3578ad';},
   entries(part){return part.contributions||[{bookId:this.id(part),source:part.source,preparationId:part.preparationId}];},
-  visible(part){const contributions=this.entries(part).filter(c=>!this.hidden.has(c.bookId));if(!contributions.length)return null;return {...part,contributions,source:contributions[0].source,preparationId:contributions[0].preparationId,relatedPreparationIds:contributions.map(c=>c.preparationId).filter(Boolean)};},
+  visible(part){const contributions=this.entries(part).filter(c=>!this.hidden.has(c.bookId));if(!contributions.length)return null;const [lead]=contributions;return {...part,contributions,source:lead.source,preparationId:lead.preparationId,graphSpans:lead.graphSpans,targetSpan:lead.targetSpan,partialScope:lead.partialScope,relatedPreparationIds:contributions.map(c=>c.preparationId).filter(Boolean)};},
   colors(part){return [...new Set(this.entries(part).map(c=>this.color(c.bookId)))];},
   paint(context,part,box,alpha){const colors=this.colors(part);context.save();context.clip();context.globalAlpha=alpha;const width=(box.x2-box.x1)/colors.length;colors.forEach((color,i)=>{context.fillStyle=color;context.fillRect(box.x1+i*width,box.y1,width+1,box.y2-box.y1);});context.restore();},
 };
 
 // Exact-ID, exact-source projection. Shared concepts do not transfer support.
 window.GraphAnchorReadingOverlay=(()=>{
+  function locatorWords(text){
+    return (text||'').normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)?.map(word=>
+      word.length>4&&word.endsWith('ies')?word.slice(0,-3)+'y':
+        word.length>3&&/[^su]s$/.test(word)?word.slice(0,-1):word
+    ).join(' ')||'';
+  }
+  function includesLocator(text,locator){
+    return Boolean(locator)&&(' '+text+' ').includes(' '+locator+' ');
+  }
+  function adjacentLocators(quote,spans){
+    const single=spans.filter(text=>locatorWords(text).split(' ').length===1);
+    const positions=single.map(text=>({text,start:quote.indexOf(text)})).filter(loc=>
+      loc.start>=0&&quote.lastIndexOf(loc.text)===loc.start).sort((a,b)=>a.start-b.start);
+    const merged=[];
+    for(const loc of positions){
+      const end=loc.start+loc.text.length;
+      const last=merged.at(-1);
+      if(last&&/^ +$/.test(quote.slice(last.end,loc.start))){
+        last.end=end;last.parts.push(loc.text);
+      }else merged.push({start:loc.start,end,parts:[loc.text]});
+    }
+    const joined=merged.filter(loc=>loc.parts.length>1);
+    const consumed=new Set(joined.flatMap(loc=>loc.parts));
+    return [...new Set([...spans.filter(text=>!consumed.has(text)),...joined.map(loc=>quote.slice(loc.start,loc.end))])];
+  }
+  function locateAspects(nodes,spans){
+    const names=nodes.map(node=>({id:node.id,name:locatorWords(node.label),label:node.label}));
+    const anchored=[];
+    for(const span of spans){
+      const location=locatorWords(span).replace(/^(?:a|an|the) /,'');
+      const complete=names.filter(node=>includesLocator(location,node.name));
+      for(const node of complete){
+        if(complete.some(other=>other.name!==node.name&&includesLocator(other.name,node.name)))continue;
+        anchored.push({id:node.id,facet:null,span});
+      }
+      const compounds=names.filter(node=>!complete.includes(node)&&includesLocator(node.name,location));
+      if(compounds.length!==1)continue;
+      const node=compounds[0];
+      const alternatives=node.label.split(/\b(?:or|and)\b/i).map(text=>text.trim());
+      const named=alternatives.length>1&&alternatives.find(text=>{
+        const branch=locatorWords(text);
+        return branch===location||branch.startsWith(location+' ');
+      });
+      // A shared suffix such as "connection" is not the second alternative.
+      const sharedSuffix=alternatives.length>1&&!named&&alternatives.some(text=>
+        locatorWords(text).endsWith(' '+location));
+      anchored.push({id:node.id,facet:named||span,span,sharedSuffix});
+    }
+    return anchored;
+  }
   function project(graph,saved){
     const edgeIds=new Set(),nodeIds=new Set(),wholeEvents=new Set(),roleEdges=new Set(),facetNodeIds=new Set(),facetEvents=new Map(),parts=[],claims=[];
     const events=new Map(graph.events.map(e=>[e.event_id,e]));
@@ -32,24 +82,97 @@ window.GraphAnchorReadingOverlay=(()=>{
         const supportedNames=new Set([r.label,r.target_span].filter(Boolean).map(normalize));
         const wordForm=text=>normalize(text).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
         const topicWords=new Set(wordForm(r.label).split(' ')),span=' '+wordForm(r.target_span)+' ';
-        const concepts=graph.nodes.filter(n=>{
-          if(n.kind!=='concept'||!localConcepts.has(n.id))return false;
+        const localNodes=graph.nodes.filter(n=>n.kind==='concept'&&localConcepts.has(n.id));
+        const contains=phrase=>{const words=wordForm(phrase);return words&&span.includes(' '+words+' ');};
+        const relationKinds=new Set(['provides_principle','explains_process','explains_measure','justifies','contrasts']);
+        const relationEvent=r.status==='confirmed'&&r.scope==='same_scope'&&relationKinds.has(r.relation)
+          ?localEvents.find(event=>{
+            const participants=event.arguments.filter(a=>a.concept_ids?.length);
+            const qualifiers=[...(event.qualifiers||[]),...(event.conditions||[])].map(a=>a.text);
+            const modifiers=Object.values(event.modifiers||{}).flat();
+            return !event.predicate?.implicit&&contains(event.predicate?.text)&&participants.length>=2&&
+              [...participants.map(a=>a.text),...qualifiers,...modifiers].every(contains);
+          }):null;
+        const conditionEvent=r.relation==='bounds_conditions'
+          ?localEvents.find(event=>[...(event.qualifiers||[]),...event.arguments.filter(a=>String(a.role).startsWith('ARGM-'))].some(a=>contains(a.text))):null;
+        const directConcepts=localNodes.filter(n=>{
           const name=wordForm(n.label);
           // This is positioning of an already reviewed facet, not evidence by keywords.
-          return supportedNames.has(normalize(n.label))||(r.target_span&&span.includes(' '+name+' ')&&name.split(' ').every(w=>topicWords.has(w)));
-        }).map(n=>n.id);
+          return (supportedNames.has(normalize(n.label))&&(!r.target_span||contains(n.label)))||
+            (r.target_span&&contains(n.label)&&name.split(' ').every(w=>topicWords.has(w)));
+        });
+        let concepts=directConcepts.map(n=>n.id);
+        let locatedBySpan=false;
+        if(!concepts.length&&r.target_span){
+          // A textbook heading can name the background in different words.
+          // Use the unique most specific concept contained in the reviewed
+          // paper span, without coloring related concepts elsewhere in the claim.
+          const names=localNodes.map(node=>({node,name:wordForm(node.label)})).filter(n=>n.name&&span.includes(' '+n.name+' '));
+          const mostSpecific=names.filter(({name})=>!names.some(other=>other.name!==name&&(' '+other.name+' ').includes(' '+name+' ')));
+          const topicScore=({name})=>name.split(' ').filter(word=>topicWords.has(word)).length;
+          const ranked=mostSpecific.sort((a,b)=>topicScore(b)-topicScore(a));
+          if(ranked.length===1||(ranked.length>1&&topicScore(ranked[0])>topicScore(ranked[1]))){
+            concepts=[ranked[0].node.id];
+            locatedBySpan=true;
+          }
+        }
+        const graphSpans=Array.isArray(r.graph_spans)
+          ?adjacentLocators(unit.quote,r.graph_spans.filter(text=>typeof text==='string'&&text.trim()&&unit.quote.includes(text)))
+          :null;
+        const mapped=graphSpans===null?null:locateAspects(localNodes,graphSpans);
+        const anchoredNodes=new Set(mapped?.filter(a=>!a.facet).map(a=>a.id));
+        const relationMapped=mapped===null||(graphSpans.some(text=>locatorWords(text)===locatorWords(relationEvent?.predicate?.text))&&
+          relationEvent?.arguments.flatMap(a=>a.concept_ids||[]).every(id=>anchoredNodes.has(id)));
+        const relationEdges=relationEvent&&relationMapped?graph.edges.filter(e=>e.kind==='argument'&&e.event_id===relationEvent.event_id):[];
+        if(relationEdges.length){
+          concepts=[...new Set(relationEvent.arguments.flatMap(a=>a.concept_ids||[]))];
+          for(const edge of relationEdges)edgeIds.add(edge.id);
+        }
+        if(!relationEdges.length){
+          if(mapped!==null)concepts=[...new Set(mapped.map(a=>a.id))];
+          else if(conditionEvent)concepts=[];
+        }
         for(const id of concepts){const uses=facetEvents.get(id)||new Set();
           for(const e of graph.edges)if(e.kind==='argument'&&claim.member_event_ids.includes(e.event_id)&&(e.source===id||e.target===id))uses.add(e.event_id);
           facetEvents.set(id,uses);
         }
         // Exact supported concept labels can live inside a longer D argument. Match
         // within the selected claim, not by whole-role string equality or globally.
-        if(r.status==='confirmed'&&r.intent==='what'&&r.relation==='defines')for(const id of concepts){
+        if(mapped===null&&!locatedBySpan&&r.status==='confirmed'&&r.intent==='what'&&r.relation==='defines')for(const id of concepts){
           for(const e of graph.edges)if(e.kind==='argument'&&claim.member_event_ids.includes(e.event_id)&&(e.source===id||e.target===id))roleEdges.add(e.id);
         }
-        parts.push({claim:claim.event_id,event:claim.event_id,text:r.label,whole:false,role:'background_requirement',types:[r.knowledge_type],conceptIds:concepts,edgeIds:[],anchored:concepts.length>0,
+        const part={claim:claim.event_id,event:(relationEvent||conditionEvent)?.event_id||claim.event_id,text:r.label,whole:false,role:'background_requirement',types:[r.knowledge_type],conceptIds:concepts,edgeIds:relationEdges.map(e=>e.id),anchored:concepts.length>0,
+          scopeKind:relationEdges.length?'relation':conditionEvent?'condition':concepts.length?'concept':'foundation',
           partialScope:r.status==='partial'||(r.scope==='general_principle'&&r.relation!=='defines'),intent:r.intent,function:r.relation,
-          preparationId:r.id,targetSpan:r.target_span,relatedPreparationIds:[r.id],source:r.source,explanation:r.explanation,limitation:r.limitation});
+          preparationId:r.id,targetSpan:r.target_span,graphSpans,relatedPreparationIds:[r.id],source:r.source,explanation:r.explanation,limitation:r.limitation};
+        if(mapped?.length&&!relationEdges.length){
+          const locations=new Map();
+          for(const aspect of mapped){
+            const otherAspects=mapped.filter(other=>other!==aspect&&other.id===aspect.id);
+            if(aspect.facet&&otherAspects.some(other=>!other.facet||
+              (aspect.sharedSuffix&&!other.sharedSuffix)||
+              (locatorWords(other.facet)!==locatorWords(aspect.facet)&&includesLocator(locatorWords(other.facet),locatorWords(aspect.facet)))))continue;
+            const key=aspect.id+'|'+(aspect.facet||'');
+            if(!locations.has(key))locations.set(key,{...part,conceptIds:[aspect.id],scopeKind:'concept',
+              anchored:true,facet:aspect.facet,aspectLabels:[]});
+            locations.get(key).aspectLabels.push(aspect.span);
+          }
+          parts.push(...locations.values());
+        }else if(relationEdges.length||!graphSpans?.length)parts.push(part);
+        if(graphSpans?.length&&!relationEdges.length){
+          // An exact phrase not drawn by the extraction belongs next to its claim,
+          // without borrowing the location or color of another keyword.
+          const unmatched=graphSpans.filter(text=>{
+            const words=locatorWords(text);
+            return words.split(' ').length>=2&&words.split(' ').length<=7&&
+              !mapped.some(aspect=>includesLocator(words,locatorWords(aspect.span)));
+          });
+          const phrases=unmatched.filter(text=>!unmatched.some(other=>other!==text&&
+            locatorWords(other)!==locatorWords(text)&&includesLocator(locatorWords(text),locatorWords(other))));
+          for(const span of phrases)parts.push({...part,text:span,conceptIds:[],anchored:false,
+            targetSpan:span,scopeKind:'claim-detail'});
+          if(!mapped.length&&!phrases.length)parts.push(part);
+        }
       }
       for(const row of unit.coverage.covered||[])for(const part of row.target_parts||[]){
         const event=events.get(part.event_id);
@@ -76,7 +199,9 @@ window.GraphAnchorReadingOverlay=(()=>{
     }
     // One visual location for the same exact reviewed aspect, regardless of
     // how many books cite it. All original questions remain in the inspector.
-    for(const part of parts)part.contributions=[{bookId:GraphAnchorBookLayers.id(part),source:part.source,preparationId:part.preparationId}];
+    for(const part of parts)part.contributions=[{bookId:GraphAnchorBookLayers.id(part),source:part.source,
+      preparationId:part.preparationId,aspectLabels:part.aspectLabels||[part.scopeKind==='claim-detail'?part.targetSpan:null].filter(Boolean),
+      graphSpans:part.graphSpans,targetSpan:part.targetSpan,partialScope:part.partialScope}];
     const displayParts=[],unmapped=new Map();
     for(const part of parts){
       if(part.role==='background_requirement'&&!part.conceptIds.length){
@@ -123,7 +248,10 @@ window.GraphAnchorReadingOverlay=(()=>{
       for(const match of matches){merged.order=Math.min(merged.order,match.order);merged.nodes=merged.nodes.union(match.nodes);components.splice(components.indexOf(match),1);}
       components.push(merged);
     }
-    const stages={background:0,method:1,other:1,result:2,contribution:3,conclusion:3};
+    const claimById=new Map(claims.map(c=>[c.proposition_id,c]));
+    const backbone=paperRelationBackbone(relations,claims);
+    const backboneClaims=new Set(backbone.ids);
+    const roleOf=claim=>claim.selection_basis?.content_role?.primary;
     for(const component of components){
       if(!window.dagre?.graphlib)continue;
       const graph=new dagre.graphlib.Graph().setGraph({rankdir:'TB',nodesep:42,ranksep:64,marginx:10,marginy:10}).setDefaultEdgeLabel(()=>({}));
@@ -131,12 +259,13 @@ window.GraphAnchorReadingOverlay=(()=>{
       component.nodes.connectedEdges('[kind="argument"]').forEach(e=>{if(graph.hasNode(e.source().id())&&graph.hasNode(e.target().id()))graph.setEdge(e.source().id(),e.target().id());});
       for(const r of relations){
         if(['none','same_claim','contrasts'].includes(r.type))continue;
-        const left=claims.find(c=>c.proposition_id===r.left)?.member_event_ids[0],right=claims.find(c=>c.proposition_id===r.right)?.member_event_ids[0];
-        if(!left||!right||!graph.hasNode(left)||!graph.hasNode(right))continue;
-        const [source,target]=r.direction==='right_to_left'?[right,left]:[left,right];graph.setEdge(source,target,{weight:r.prominence==='main'?3:1,minlen:1});
+        const display=paperRelationDisplay(r,claimById);
+        if(!display?.directed||paperReadingStage(display.from)>paperReadingStage(display.to))continue;
+        const source=display.from.member_event_ids[0],target=display.to.member_event_ids[0];
+        if(graph.hasNode(source)&&graph.hasNode(target))graph.setEdge(source,target,{weight:r.prominence==='main'?3:1,minlen:1});
       }
       const byStage=new Map();
-      for(const claim of claims){const role=stages[claim.selection_basis?.content_role?.primary];if(role===undefined)continue;
+      for(const claim of claims){const role=paperReadingStages[roleOf(claim)];if(role===undefined)continue;
         const ids=claim.member_event_ids.filter(id=>graph.hasNode(id));if(!ids.length)continue;
         const row=byStage.get(role)||[];row.push(...ids);byStage.set(role,row);
       }
@@ -194,30 +323,66 @@ window.GraphAnchorReadingOverlay=(()=>{
     }
     // Pack whole shared-node components. Never average the locations of one
     // concept across independent sentence layouts, or turn predicate flow into a ring.
-    if(window.dagre?.graphlib&&claims.some(c=>c.selection_basis?.content_role?.primary in stages)){
+    if(window.dagre?.graphlib&&claims.some(c=>roleOf(c) in paperReadingStages)){
       const gap=140,heights=new Map(),blocks=parts.map((part,i)=>{
-        const roles=claims.filter(c=>c.member_event_ids.some(id=>part.nodes.some(n=>n.id()===id))).map(c=>stages[c.selection_basis?.content_role?.primary]??1);
+        const members=claims.filter(c=>c.member_event_ids.some(id=>part.nodes.some(n=>n.id()===id)));
+        const roles=members.map(paperReadingStage);
         const start=Math.min(...roles),end=Math.max(...roles),perStage=part.box.h/(end-start+1);
         for(let stage=start;stage<=end;stage++)heights.set(stage,Math.max(heights.get(stage)||0,perStage));
-        return {part,i,start,end};
-      }).sort((a,b)=>a.start-b.start||b.end-a.end||a.i-b.i);
+        return {part,i,start,end,main:members.some(c=>backboneClaims.has(c.proposition_id))};
+      }).sort((a,b)=>Number(b.main)-Number(a.main)||a.start-b.start||b.end-a.end||a.i-b.i);
       const lanes=[];
       for(const block of blocks){let lane=lanes.find(l=>l.blocks.every(b=>block.end<b.start||block.start>b.end));
         if(!lane){lane={blocks:[],width:0};lanes.push(lane);}lane.blocks.push(block);lane.width=Math.max(lane.width,block.part.box.w);
       }
       const tops=new Map();let y=0;
       for(const [stage,height] of [...heights].sort((a,b)=>a[0]-b[0])){tops.set(stage,y);y+=height+gap;}
-      let x=0;
-      cy.batch(()=>{for(const lane of lanes){for(const block of lane.blocks){const {part,start,end}=block;
-        const available=tops.get(end)+heights.get(end)-tops.get(start),dx=x+(lane.width-part.box.w)/2-part.box.x1,dy=tops.get(start)+(available-part.box.h)/2-part.box.y1;
-        part.nodes.forEach(n=>n.position({x:n.position('x')+dx,y:n.position('y')+dy}));
-      }x+=lane.width+gap;}});
+      const centers=[0];let left=-lanes[0].width/2,right=lanes[0].width/2;
+      for(let i=1;i<lanes.length;i++){
+        const width=lanes[i].width;
+        if(i%2){centers.push(left-gap-width/2);left-=gap+width;}
+        else{centers.push(right+gap+width/2);right+=gap+width;}
+      }
+      cy.batch(()=>lanes.forEach((lane,i)=>{
+        for(const {part,start,end} of lane.blocks){
+          const available=tops.get(end)+heights.get(end)-tops.get(start);
+          const dx=centers[i]-part.box.w/2-part.box.x1,dy=tops.get(start)+(available-part.box.h)/2-part.box.y1;
+          part.nodes.forEach(n=>n.position({x:n.position('x')+dx,y:n.position('y')+dy}));
+        }
+      }));
+      // A shared concept may bind several sentence regions into one rigid
+      // component. Keep the sentence anchors in reading order within it too.
+      const stages=new Map(),shifts=new Map();
+      for(const claim of claims){
+        const events=cy.nodes().filter(n=>claim.member_event_ids.includes(n.id()));
+        if(!events.length)continue;
+        const stage=paperReadingStage(claim),center=events.reduce((sum,n)=>sum+n.position('y'),0)/events.length;
+        const band=stages.get(stage)||[];
+        band.push({claim,center});stages.set(stage,band);
+      }
+      let priorBottom=-Infinity;
+      for(const [,band] of [...stages].sort(([a],[b])=>a-b)){
+        const dy=Math.max(0,priorBottom+65-Math.min(...band.map(row=>row.center)));
+        for(const {claim} of band)shifts.set(claim.proposition_id,dy);
+        priorBottom=Math.max(...band.map(row=>row.center))+dy;
+      }
+      const moves=new Map();
+      for(const [i,group] of groups.entries())for(const node of group.nodes){
+        const claim=claims[i],event=node.data('kind')==='event';
+        if(event&&!claim.member_event_ids.includes(node.id()))continue;
+        const offsets=moves.get(node.id())||[];
+        offsets.push(shifts.get(claim.proposition_id)||0);moves.set(node.id(),offsets);
+      }
+      cy.batch(()=>moves.forEach((offsets,id)=>{
+        const node=cy.getElementById(id),dy=offsets.reduce((sum,offset)=>sum+offset,0)/offsets.length;
+        if(dy)node.position('y',node.position('y')+dy);
+      }));
       clearSupportSlots(cy,claims);
-      return {components:parts.length,separationPasses,direction:'TB',relations:relations.length,policy:'shared_concepts_directed_predicate_layout',stages:[...heights.keys()].sort(),columns:lanes.length};
+      return {components:parts.length,separationPasses,direction:'TB',relations:relations.length,policy:'top_down_paper_roles_with_reviewed_backbone',stages:[...heights.keys()].sort(),columns:lanes.length};
     }
     if(peerEdges.length&&window.dagre?.graphlib){
       const choices=[];
-      for(const direction of ['LR','TB']){
+      for(const direction of ['TB']){
         const graph=new dagre.graphlib.Graph({multigraph:true}).setGraph({rankdir:direction,nodesep:100,ranksep:130,edgesep:25,marginx:25,marginy:25,acyclicer:'greedy'}).setDefaultEdgeLabel(()=>({}));
         parts.forEach((p,i)=>graph.setNode(String(i),{width:p.box.w,height:p.box.h}));
         for(const {a,b,r} of peerEdges){const [from,to]=r.direction==='right_to_left'?[b,a]:[a,b];graph.setEdge(String(from),String(to),{weight:r.prominence==='main'?3:1,minlen:1},r.id);}

@@ -26,6 +26,14 @@
 #reading-support-evidence small{display:block;line-height:1.7}
 #reading-support-evidence details{margin:10px 0}
 .workspace-core [data-support=covered]{background:#dbeefa;color:#214d6b;border-bottom:1px solid #6b9fc3}
+.workspace-core [data-support=partial]{background:#edf5fa;color:#214d6b;border-bottom:1px dashed #4c799b}
+.workspace-core [data-selected-evidence=true]{outline:1px solid #6b9fc3;outline-offset:1px}
+.reading-evidence-position{margin:4px 0 2px;font-size:11px}
+@media(min-width:651px){
+  .event-inspector:has([data-reading-source-selected=true]) #concept-selected-sentence{
+    position:sticky;top:0;z-index:2;background:#fff;padding:8px 0;
+  }
+}
 .events-active #comparison-summary,.events-active #source-comparison-status{display:none!important}
 .event-controls>label.workspace-area-toggle{flex:0 0 auto;min-width:0;max-width:none}
 .event-controls .workspace-area-toggle input{width:16px}

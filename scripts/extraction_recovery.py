@@ -1,4 +1,6 @@
 """Bounded sentence/token splitting with exact remapping into the original paragraph."""
+
+from prompt_store import prompt_text
 from copy import deepcopy
 from pathlib import Path
 import time
@@ -60,7 +62,7 @@ def recover(record,folder,invoke,max_tokens=96,depth=0):
             except (ValueError,KeyError,TypeError) as exc:
                 attempts.append(dict(saved,status='failed',error_type=type(exc).__name__,validation_error=str(exc)))
                 atomic_json(folder/(child['id']+'.attempt_'+str(attempt)+'.json'),attempts[-1])
-                messages=request(child)+[dict(role='assistant',content=saved.get('raw','')),dict(role='user',content='Correct only the JSON using the same source tokens. Validation error: '+str(exc)+'. Token spans are [start,end), 0 <= start < end <= '+str(len(child['tokens']))+'. Scoped about/reference/outcome indices address this event participants, not tokens. Qualifier kind must be negation|modality|condition|time|location|other. Every event belongs to a claim. Return valid JSON only.')]
+                messages=request(child)+[dict(role='assistant',content=saved.get('raw','')),dict(role='user',content=prompt_text("extraction_recovery", "chunk_schema_repair")+str(exc)+'. Token spans are [start,end), 0 <= start < end <= '+str(len(child['tokens']))+'. Scoped about/reference/outcome indices address this event participants, not tokens. Qualifier kind must be negation|modality|condition|time|location|other. Every event belongs to a claim. Return valid JSON only.')]
                 atomic_json(folder/(child['id']+'.repair.request.json'),dict(messages=messages,key=fingerprint(messages)))
                 saved=dict(status='failed',error_type=type(exc).__name__,parent_token_range=[part['start'],part['end']])
             except Exception as exc:

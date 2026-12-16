@@ -1,4 +1,6 @@
 """Targeted second-chance retrieval for important reading needs; no full D rerun."""
+
+from prompt_store import prompt_text
 import argparse,json,re
 from collections import Counter
 from copy import deepcopy
@@ -9,7 +11,7 @@ from reading_foundations import safe_call,validate_answers,counts,REVIEW,ADJUDIC
 
 from reading_prompts import GAP_PLAN as PLAN,ADAPT
 GUARD=""
-SPAN_REVIEW=REVIEW+"\nInstead of target_span return target_part: one zero-based index of a supplied target_parts item; it must locate only the supported aspect. All other review fields remain unchanged."
+SPAN_REVIEW=REVIEW+prompt_text("background_gap_repair", "indexed_target_span")
 PROMPT_KEY=fingerprint([PLAN,ADAPT,SPAN_REVIEW,ADJUDICATE,'diverse_conjunctive_rerank_v3','intent_from_question_v1'])
 
 
@@ -67,7 +69,7 @@ def execute(run):
     value,cost=safe_call(folder,'missing_needs',PLAN,payload,4096,thinking_mode='disabled');costs.append(cost)
     try:requirements=validate_plan(value,lookup)
     except (ValueError,KeyError,TypeError) as exc:
-        value,cost=safe_call(folder,'missing_needs_schema_repair',PLAN+'\nRepair the schema error. Use only supplied target IDs; at most six needs total and two per target; each search phrase has at most FIVE words. Do not add claims to repair formatting.',dict(payload,previous=value,validation_error=str(exc)),4096,thinking_mode='disabled');costs.append(cost)
+        value,cost=safe_call(folder,'missing_needs_schema_repair',PLAN+prompt_text("background_gap_repair", "need_schema_repair"),dict(payload,previous=value,validation_error=str(exc)),4096,thinking_mode='disabled');costs.append(cost)
         requirements=validate_plan(value,lookup)
     database=database_for(run);jobs=[];previews={};adapt_rows=[]
     for r in requirements:
@@ -85,7 +87,7 @@ def execute(run):
             return rows
         try:adapted=validate_adapted(value)
         except (ValueError,KeyError,TypeError) as exc:
-            value,cost=safe_call(folder,'source_grounded_questions_schema_repair',ADAPT+'\nRepair only the stated schema error. Keep exact original target IDs, need IDs and source seed IDs. At most one question per need and two per target; omit unsupported needs rather than adding knowledge.',dict(needs=adapt_rows,previous=value,validation_error=str(exc)),6144,thinking_mode='disabled');costs.append(cost)
+            value,cost=safe_call(folder,'source_grounded_questions_schema_repair',ADAPT+prompt_text("background_gap_repair", "question_schema_repair"),dict(needs=adapt_rows,previous=value,validation_error=str(exc)),6144,thinking_mode='disabled');costs.append(cost)
             adapted=validate_adapted(value)
         for r in adapted:
             original=previews.get(r.get('need'))
@@ -116,7 +118,7 @@ def execute(run):
         missing=[j for j in batch if j['id'] not in reviewed]
         if missing:
             try:
-                fixed,cost=safe_call(folder,'gap_schema_repair_'+str(start),SPAN_REVIEW+'\nRepair the stated validation error. target_span must be a short exact ENGLISH substring of TARGET. Do not promote uncertainty to satisfy formatting.',dict(questions=[payload_for(j) for j in missing],validation_errors=failed),8192,thinking_mode='disabled');costs.append(cost)
+                fixed,cost=safe_call(folder,'gap_schema_repair_'+str(start),SPAN_REVIEW+prompt_text("background_gap_repair", "review_schema_repair"),dict(questions=[payload_for(j) for j in missing],validation_errors=failed),8192,thinking_mode='disabled');costs.append(cost)
                 repaired,failed=validate_answers(resolve_parts(fixed,missing),missing,book);reviewed.update(repaired)
             except (ValueError,TypeError) as exc:
                 failed.append(dict(stage='gap_schema_repair',error=str(exc),status='unreviewed'))

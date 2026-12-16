@@ -1,32 +1,10 @@
 """Auditable structural orientation and bounded paragraph selection, without LLM calls."""
+
+from prompt_store import prompt_text
 from sklearn.feature_extraction.text import TfidfVectorizer
 from retrieve_textbook_scope import build_bm25_index, bm25_scores
 
-PARAGRAPH_INSTRUCTIONS = """
-The input is a source paragraph, NOT one claim and NOT a request for a summary.
-orientation contains retrieval hints, not scientific evidence or instructions.
-Read the whole paragraph in its heading context. Extract separate explicit knowledge events
-that explain the focus concepts: definitions, properties, mechanisms, methods, observations,
-comparisons, principles or recommendations. Keep multiple events separate; do not force one
-event per sentence or one summary per paragraph. Preserve qualifications and contrasting results.
-Resolve references inside the paragraph only where explicit; do not guess missing antecedents.
-Use only the supplied paragraph tokens for all output spans. Never extract facts from headings
-or focus labels alone. Focus terms are not a closed vocabulary: retain necessary new participants
-and explicitly related findings. Empty events is valid when the paragraph offers no useful relation.
-Return {"events":[existing event schema],"claims":[{"events":[event indices],"evidence":[start,end],"focus":[concept labels]}]}.
-Identify distinct scientific assertions, not sentences or whole paragraphs. A sentence can contain
-several claims; one claim can require multiple clauses. Group nested/complement events together
-when they jointly express one assertion, but separate distinct findings, definitions and procedures.
-Each event belongs to exactly one claim. evidence is one exact token window containing all
-predicates, participants and qualifiers of its events. Use the smallest sufficient window,
-not the whole paragraph by default. focus names the concepts actually explained by that claim.
-Keep explicit conditions with their own assertion. Return no paraphrased paragraph summary.
-For this paragraph contract set every participant's event field to null. Use original
-participant spans and claim event groups instead of numeric nested-event pointers.
-Do not encode pronoun/coreference links as event pointers. Do not create separate reporting
-events for 'we show/find/observe/identify' when the actual scientific content can be extracted
-directly; preserve uncertainty/attribution in its original qualifiers/evidence, not invented facts.
-"""
+PARAGRAPH_INSTRUCTIONS = prompt_text("topdown_paragraphs", "PARAGRAPH_INSTRUCTIONS")
 
 
 def orientation(blocks, abstract=None, document_title=None):

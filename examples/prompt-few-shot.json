@@ -1,0 +1,94 @@
+{
+  "purpose": "Human-authored example pairs for offline validation and future few-shot comparisons",
+  "runtime_enabled": false,
+  "examples": [
+    {
+      "stage": "book_background.paper_needs",
+      "input": {
+        "targets": [{
+          "id": "1",
+          "quote": "The analysis reports the median trip duration because several unusually long trips occurred.",
+          "source_context": "The authors summarize recorded trip durations.",
+          "frames": [],
+          "foundation_hypotheses": ["median and outliers", "measures of central tendency"],
+          "textbook_terms": [],
+          "textbook_passages": []
+        }]
+      },
+      "expected_output": {
+        "requirements": [{
+          "target": "1",
+          "anchor": "median trip duration",
+          "label": "median robustness",
+          "intent": "why",
+          "seed_id": "",
+          "question": "극단적으로 긴 관측값이 있을 때 중앙값이 대표값으로 쓰이는 이유는 무엇인가요?",
+          "terms": ["median and outliers", "resistant measures of center"],
+          "type": "model_principle"
+        }]
+      }
+    },
+    {
+      "stage": "book_background.book_review",
+      "input": {
+        "questions": [{
+          "id": "1",
+          "question": "극단적으로 긴 관측값이 있을 때 중앙값이 대표값으로 쓰이는 이유는 무엇인가요?",
+          "intent": "why",
+          "label": "median robustness",
+          "target": "The analysis reports the median trip duration because several unusually long trips occurred.",
+          "context": "The authors summarize recorded trip durations.",
+          "candidates": [{"id": "C1", "heading": "Measures of center", "sentences": [{"index": 0, "text": "The median depends on the middle position in an ordered sample, so increasing a value already at the upper extreme does not change the median."}]}]
+        }]
+      },
+      "expected_output": {
+        "reviews": [{
+          "id": "1",
+          "state": "clear",
+          "relevance": "background",
+          "answer": "explicit",
+          "type": "model_principle",
+          "relation": "provides_principle",
+          "evidence": [{"source": "C1", "sentences": [0]}],
+          "target_span": "median trip duration",
+          "what": "중앙값은 순서상 가운데 값에 의해 정해집니다.",
+          "bridge": "이미 가장 긴 관측값이 더 길어져도 가운데 위치의 값은 그대로입니다.",
+          "answered_question": "극단값의 크기가 커져도 중앙값에 영향이 없는 이유입니다.",
+          "limit": "이 구절로 논문의 실제 관측값이나 중앙값 수치를 확인할 수 없습니다.",
+          "scope": "general_principle"
+        }]
+      }
+    },
+    {
+      "stage": "book_background.book_review",
+      "input": {
+        "questions": [{
+          "id": "1",
+          "question": "극단적으로 긴 관측값이 있을 때 중앙값이 대표값으로 쓰이는 이유는 무엇인가요?",
+          "intent": "why",
+          "label": "median robustness",
+          "target": "The analysis reports the median trip duration because several unusually long trips occurred.",
+          "context": "The authors summarize recorded trip durations.",
+          "candidates": [{"id": "C1", "heading": "Travel surveys", "sentences": [{"index": 0, "text": "The travel survey recorded the median trip duration across respondents."}]}]
+        }]
+      },
+      "expected_output": {
+        "reviews": [{
+          "id": "1",
+          "state": "review",
+          "relevance": "uncertain",
+          "answer": "none",
+          "type": "model_principle",
+          "relation": "none",
+          "evidence": [],
+          "target_span": "",
+          "what": "",
+          "bridge": "",
+          "answered_question": "",
+          "limit": "중앙값을 기록했다는 언급만 있어 극단값에 강한 이유는 확인할 수 없습니다.",
+          "scope": "unknown"
+        }]
+      }
+    }
+  ]
+}

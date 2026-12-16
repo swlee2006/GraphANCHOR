@@ -45,4 +45,18 @@ class PeerRelationTests(unittest.TestCase):
             atomic_json(path,dict(report,source_key='changed'));self.assertEqual(read_report(tmp),{})
             atomic_json(path,dict(report,final_key='old'));self.assertEqual(read_report(tmp),{})
 
+    def test_selection_change_preserves_only_pairs_with_unchanged_sources(self):
+        targets,pairs,row=self.fixture()
+        validated=validate(dict(relations=[row]),pairs,targets)['p']
+        report=dict(prompt_key=PROMPT_KEY,final_key=FINAL_KEY,source_key=fingerprint(targets),
+                    targets=targets,relations=[validated])
+        expanded=[*targets,dict(id='new',quote='Another study reported a different result.')]
+        renamed=[dict(targets[0],quote='After five minutes testing improved recall.'),*expanded[1:]]
+        with tempfile.TemporaryDirectory() as tmp:
+            atomic_json(Path(tmp)/'analysis/paper_claim_relations/report.json',report)
+            with patch('paper_claim_relations.plan',return_value=(expanded,pairs)):
+                self.assertEqual(read_report(tmp)['relations'],[validated])
+            with patch('paper_claim_relations.plan',return_value=(renamed,pairs)):
+                self.assertEqual(read_report(tmp),{})
+
 if __name__=='__main__':unittest.main()

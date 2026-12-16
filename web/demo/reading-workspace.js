@@ -399,7 +399,7 @@ function readingCoreOrderEdges(value){
 }
 
 function readingLayoutKey(cy,value){
-  return ['shared-directed-v6',value.paper_relations?.revision||value.paper_relations?.source_key||'',state.run,value.claims.map(c=>c.proposition_id+':'+(c.selection_basis?.content_role?.primary||'')).join(','),'paper-only-layout-v1',readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
+  return ['shared-directed-v7',value.paper_relations?.revision||value.paper_relations?.source_key||'',state.run,value.claims.map(c=>c.proposition_id+':'+(c.selection_basis?.content_role?.primary||'')).join(','),'paper-only-layout-v1',readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
 }
 function arrangeReadingSources(cy,value){
   eventUI.readingScene=null;
@@ -520,7 +520,12 @@ function installClaimHighlights(cy,value){
         context.strokeStyle=muted?'rgba(183,95,112,.16)':hovered?'#b75f70':'rgba(183,95,112,.72)';context.lineWidth=hovered?2.2:1.35;context.fill();context.stroke();
         const box=group.renderedBoundingBox({includeLabels:true});
         context.font='600 14px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#965260';
-        const title=String(claim.number).padStart(2,'0')+(claim.selection_basis?.content_role?' · '+claim.selection_basis.content_role.label:''),width=context.measureText(title).width+10;
+        const title=String(claim.number).padStart(2,'0')+(claim.selection_basis?.content_role?' · '+claim.selection_basis.content_role.label:'');
+        const evidence=typeof readingSupport!=='undefined'&&readingSupport.overlay&&!showDetails
+          ?(readingSupport.projection?.parts||[]).filter(part=>part.claim===claim.event_id):[];
+        const evidenceColors=[...new Set(evidence.flatMap(part=>GraphAnchorBookLayers.colors(part)))];
+        const badgeWidth=evidenceColors.length?16:0;
+        const width=context.measureText(title).width+10+badgeWidth;
         const cx=points.reduce((s,p)=>s+p.x,0)/points.length,top=Math.min(...points.map(p=>p.y));
         const sentence=cy.nodes().filter(n=>claim.member_event_ids.includes(n.id())).renderedBoundingBox({includeLabels:true});
         const sx=(sentence.x1+sentence.x2)/2;
@@ -533,8 +538,19 @@ function installClaimHighlights(cy,value){
         const overlap=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
         const candidates=choices.map(p=>({x1:p.x,y1:p.y,x2:p.x+width,y2:p.y+23})).filter(p=>p.x1>=3&&p.y1>=3&&p.x2<=w-3&&p.y2<=h-3);
         const label=candidates.sort((a,b)=>[...eventUI.claimLabelHits,...nodeBoxes].reduce((s,o)=>s+overlap(a,o)-overlap(b,o),0))[0];
-        if(label&&!muted){context.fillStyle='#fffafb';context.beginPath();context.roundRect(label.x1,label.y1,width,23,6);context.fill();context.fillStyle='#965260';context.fillText(title,label.x1+5,label.y1+16);
-        eventUI.claimLabelHits.push({...label,claim:claim.event_id});}
+        if(label&&!muted){
+          context.fillStyle='#fffafb';context.beginPath();context.roundRect(label.x1,label.y1,width,23,6);context.fill();
+          if(evidenceColors.length){
+            const x=label.x1+10,y=label.y1+11.5,radius=5;
+            const partial=evidence.every(part=>part.partialScope);
+            context.save();context.beginPath();context.arc(x,y,radius,0,Math.PI*2);context.clip();
+            context.globalAlpha=partial ? .24 : 1;
+            evidenceColors.forEach((color,i)=>{context.fillStyle=color;context.fillRect(x-radius+i*10/evidenceColors.length,y-radius,10/evidenceColors.length+1,10);});
+            context.restore();context.beginPath();context.arc(x,y,radius,0,Math.PI*2);context.strokeStyle=evidenceColors[0];context.lineWidth=1.35;context.stroke();
+          }
+          context.fillStyle='#965260';context.fillText(title,label.x1+5+badgeWidth,label.y1+16);
+          eventUI.claimLabelHits.push({...label,claim:claim.event_id,evidence:evidenceColors.length>0});
+        }
         eventUI.claimAreaRegions.push({claim:claim.event_id,points,nodeIds:group.map(n=>n.id()),area:box.w*box.h});
       }
       if(all.length&&!eventUI.focusClaim){
@@ -547,11 +563,29 @@ function installClaimHighlights(cy,value){
         const labels={definition:'정의',property:'속성',mechanism:'작동 원리',procedure:'절차',observation:'관찰',comparison:'비교',model_principle:'원리',recommendation:'제안'};
         const displayParts=[],patches=new Map();
         for(const original of readingSupport.projection.parts){
-          if(original.conceptIds?.length&&!original.whole){const key=original.claim+'|'+[...original.conceptIds].sort().join(',');const previous=patches.get(key);if(previous){previous.types=[...new Set([...previous.types,...original.types])];previous.relatedPreparationIds.push(...(original.relatedPreparationIds||[original.preparationId]));previous.contributions.push(...GraphAnchorBookLayers.entries(original));previous.partialScope=previous.partialScope||original.partialScope;continue;}const part={...original,types:[...original.types],contributions:[...GraphAnchorBookLayers.entries(original)],relatedPreparationIds:[...(original.relatedPreparationIds||[original.preparationId])]};patches.set(key,part);displayParts.push(part);}else displayParts.push(original);
+          if(!original.conceptIds?.length||original.whole){
+            displayParts.push(original);continue;
+          }
+          const key=[original.claim,original.scopeKind||'',...original.conceptIds.slice().sort()].join('|');
+          const previous=patches.get(key);
+          if(previous){
+            previous.types=[...new Set([...previous.types,...original.types])];
+            previous.relatedPreparationIds=[...new Set([...previous.relatedPreparationIds,...original.relatedPreparationIds])];
+            previous.contributions.push(...GraphAnchorBookLayers.entries(original));
+            previous.graphSpans=[...new Set([...(previous.graphSpans||[]),...(original.graphSpans||[])])];
+            previous.partialScope=previous.partialScope&&original.partialScope;
+            continue;
+          }
+          const part={...original,types:[...original.types],contributions:[...GraphAnchorBookLayers.entries(original)],
+            relatedPreparationIds:[...(original.relatedPreparationIds||[original.preparationId])]};
+          patches.set(key,part);displayParts.push(part);
         }
         for(const part of displayParts){
           if(eventUI.focusClaim&&part.claim!==eventUI.focusClaim)continue;
-          const key=part.claim+'|'+part.event+'|'+part.text+'|'+part.function;if(seen.has(key))continue;seen.add(key);
+          const key=part.claim+'|'+part.event+'|'+part.text+'|'+part.function+'|'+part.conceptIds.join(',');if(seen.has(key))continue;seen.add(key);
+          const selection=readingSupport.selected;
+          const selected=selection?.run===state.run&&selection.claim===part.claim&&
+            (selection.preparationId===part.preparationId||part.relatedPreparationIds?.includes(selection.preparationId));
           const ids=part.whole?readingEventGroup(cy,[part.event]).nodes().map(n=>n.id()):part.conceptIds;
           const nodes=cy.nodes().filter(n=>ids.includes(n.id()));
           let box;
@@ -564,7 +598,7 @@ function installClaimHighlights(cy,value){
             // A participant patch surrounds its own node/label, never its predicate.
             GraphAnchorReadingOverlay.outline(context,GraphAnchorReadingOverlay.hull(nodes.map(n=>{
               const q=n.renderedBoundingBox({includeLabels:showDetails});return [{x:q.x1-padding,y:q.y1-padding},{x:q.x2+padding,y:q.y1-padding},{x:q.x2+padding,y:q.y2+padding},{x:q.x1-padding,y:q.y2+padding}];}).flat()));
-            GraphAnchorBookLayers.paint(context,part,box,part.partialScope ? .24 : .36);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=1.3;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
+            GraphAnchorBookLayers.paint(context,part,box,part.partialScope ? .24 : .36);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=selected?2.4:1.3;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
           }else{
             const n=cy.getElementById(part.slotId);if(!n.length)continue;
             const center=n.renderedPosition(),focused=!eventUI.focusClaim||part.claim===eventUI.focusClaim;
@@ -573,27 +607,18 @@ function installClaimHighlights(cy,value){
             const x=center.x-width/2,y=center.y-height/2;
             const anchor=cy.getElementById(part.event);const a=anchor.length?anchor.renderedPosition():center;
             if(detailed){context.beginPath();context.moveTo(a.x,a.y);context.lineTo(center.x,center.y);context.strokeStyle='rgba(51,122,169,.6)';context.lineWidth=1;context.setLineDash([4,4]);context.stroke();context.setLineDash([]);}
-            context.beginPath();context.roundRect(x,y,width,height,detailed?8:4);GraphAnchorBookLayers.paint(context,part,{x1:x,y1:y,x2:x+width,y2:y+height},detailed ? .13 : .35);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=1.2;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
+            context.beginPath();context.roundRect(x,y,width,height,detailed?8:4);GraphAnchorBookLayers.paint(context,part,{x1:x,y1:y,x2:x+width,y2:y+height},detailed ? .13 : .35);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=selected?2.4:1.2;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
             if(detailed&&x>=0&&x+width<=w&&y>=0&&y+height<=h){
               const topic=part.text||'교재 배경';context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.textAlign='center';context.fillStyle='#235e89';
               const words=topic.split(/\s+/);let lines=[''];for(const word of words){let last=lines.at(-1);if(context.measureText((last+' '+word).trim()).width>width-14&&last)lines.push(word);else lines[lines.length-1]=(last+' '+word).trim();}
               lines=lines.slice(0,2);if(lines.length===2&&words.join(' ').length>lines.join(' ').length)lines[1]+='…';
-              lines.forEach((line,i)=>context.fillText(line,center.x,center.y-13+i*15));context.font='10px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#567688';context.fillText((part.types.filter(t=>labels[t]).map(t=>labels[t]).join(' · ')||'배경')+' · 교재 근거',center.x,center.y+22);context.textAlign='left';
+              lines.forEach((line,i)=>context.fillText(line,center.x,center.y-13+i*15));context.font='10px Segoe UI, Malgun Gothic, sans-serif';context.fillStyle='#567688';context.fillText((part.scopeKind==='condition'?'조건 설명':part.types.filter(t=>labels[t]).map(t=>labels[t]).join(' · ')||'배경')+' · 교재 근거',center.x,center.y+22);context.textAlign='left';
             }
             eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:x,y1:y,x2:x+width,y2:y+height},filled:true,branch:true});
             continue;
           }
           eventUI.supportAreaHits.push({claim:part.claim,part,box,filled:true,patch:true});
-          const suffix=part.types.filter(t=>labels[t]).map(t=>labels[t]).slice(0,2).join('·')||'속성';
-          const phrase=part.text.length>24?part.text.slice(0,23)+'…':part.text;
-          const title=suffix+(nodes.length?'':' · '+phrase);
-          context.font='600 11px Segoe UI, Malgun Gothic, sans-serif';
-          const width=context.measureText(title).width+12;
-          const x=box.x1,y=box.y1-22;
-          if(!showDetails||x<4||y<4||x+width>w-4||y+21>h-4)continue;
-          context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=1;context.beginPath();context.roundRect(x,y,width,21,7);GraphAnchorBookLayers.paint(context,part,{x1:x,y1:y,x2:x+width,y2:y+21},.15);context.stroke();
-          context.fillStyle='#235e89';context.fillText(title,x+6,y+14);
-          eventUI.supportAreaHits.push({claim:part.claim,part,box:{x1:x,y1:y,x2:x+width,y2:y+21},filled:nodes.length>0});
+
         }
       }
       if(typeof drawPaperRelations==='function')drawPaperRelations(context,cy,value,eventUI.claimAreaRegions,active);
