@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GraphANCHOR 읽기 지도 (정적)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #1f2328; display: grid; grid-template-columns: 1fr 340px; height: 100vh; }
+  #graph { height: 100vh; }
+  aside { border-left: 1px solid #d0d7de; overflow: auto; padding: 16px; background: #f6f8fa; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .meta { color: #59636e; font-size: 12px; margin-bottom: 12px; }
+  label.toggle { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; }
+  ol { padding-left: 20px; margin: 0; }
+  li button { all: unset; cursor: pointer; display: block; padding: 4px 6px; border-radius: 6px; }
+  li button:hover, li button:focus-visible { background: #ddf4ff; outline: 2px solid #0969da; }
+  li button[aria-pressed="true"] { background: #ffebe9; }
+  #detail { margin-top: 16px; padding: 12px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; white-space: pre-wrap; }
+  .note { color: #59636e; font-size: 12px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div id="graph" role="img" aria-label="논문 읽기 지도"></div>
+<aside>
+  <h1 id="title">읽기 지도</h1>
+  <div class="meta" id="meta"></div>
+  <label class="toggle"><input type="checkbox" id="background"> 검토된 교과서 배경 펼치기</label>
+  <strong>핵심 문장</strong>
+  <ol id="claims"></ol>
+  <div id="detail" hidden></div>
+  <p class="note">분석이 끝난 결과를 고정한 화면입니다. 색칠된 면적과 연결 개수는 준비도 점수가 아닙니다.</p>
+</aside>
+<script src="vendor/cytoscape.min.js"></script>
+<script src="vendor/dagre.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const src = new URLSearchParams(location.search).get("src") || "graph.json";
+
+fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(draw)
+  .catch(e => { $("title").textContent = "graph.json을 읽지 못했습니다 (" + e.message + ")";
+                $("meta").textContent = "file://로 열면 브라우저가 막습니다. 이 폴더에서 python -m http.server 후 접속하세요."; });
+
+function draw(g) {
+  if (g.format !== "graphanchor-static-graph") throw new Error("지원하지 않는 형식");
+  $("title").textContent = g.meta.paper_name || "읽기 지도";
+  $("meta").textContent = [g.meta.textbook_name, g.meta.exported_at].filter(Boolean).join(" · ");
+
+  // Lay out every node once, background included, so toggling never moves the core map.
+  const d = new dagre.graphlib.Graph().setGraph({ rankdir: "LR", nodesep: 30, ranksep: 70 }).setDefaultEdgeLabel(() => ({}));
+  g.nodes.forEach(n => d.setNode(n.id, { width: n.kind === "event" ? 120 : 90, height: 36 }));
+  g.edges.forEach(e => d.setEdge(e.source, e.target));
+  dagre.layout(d);
+
+  const cy = cytoscape({
+    container: $("graph"), layout: { name: "preset" }, minZoom: 0.1, maxZoom: 3,
+    elements: [
+      // Node "source" means paper/textbook; Cytoscape reads data.source as an edge endpoint, so rename it.
+      ...g.nodes.map(({ source, ...n }) => ({ group: "nodes", data: { ...n, origin: source }, position: { x: d.node(n.id).x, y: d.node(n.id).y } })),
+      ...g.edges.map(e => ({ group: "edges", data: e })),
+    ],
+    style: [
+      { selector: "node", style: { label: "data(label)", "font-size": 11, "text-valign": "center",
+                                   width: 110, height: 30, shape: "round-rectangle", "background-color": "#eaeef2", "border-width": 1, "border-color": "#afb8c1" } },
+      { selector: "node[kind = 'event']", style: { "background-color": "#ffebe9", "border-color": "#cf222e" } },
+      { selector: "node[claim_number]", style: { "border-width": 3 } },
+      { selector: "node[layer = 'background']", style: { "background-color": "#ddf4ff", "border-color": "#0969da" } },
+      { selector: "edge", style: { width: 1.2, "line-color": "#8c959f", "curve-style": "bezier", "target-arrow-shape": "triangle", "target-arrow-color": "#8c959f" } },
+      { selector: "edge[layer = 'background']", style: { "line-color": "#0969da", "target-arrow-color": "#0969da", "line-style": "dashed" } },
+      { selector: ".faded", style: { opacity: 0.15 } },
+      { selector: ".hidden", style: { display: "none" } },
+    ],
+  });
+
+  const background = cy.elements("[layer = 'background']");
+  const showBackground = () => { background.toggleClass("hidden", !$("background").checked); cy.fit(cy.elements(":visible"), 40); };
+  $("background").onchange = showBackground;
+  showBackground();
+
+  let focused = null;
+  const focus = claim => {
+    focused = focused === claim ? null : claim;
+    document.querySelectorAll("#claims button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === focused?.event_id)));
+    cy.elements().removeClass("faded");
+    if (!focused) { $("detail").hidden = true; return; }
+    const members = cy.collection(focused.member_event_ids.map(id => cy.getElementById(id)));
+    const near = members.closedNeighborhood().closedNeighborhood();
+    cy.elements().not(near).addClass("faded");
+    cy.animate({ fit: { eles: near.filter(":visible"), padding: 60 } }, { duration: 250 });
+    $("detail").hidden = false;
+    $("detail").textContent = `핵심 문장 ${focused.number}\n\n${focused.quote}`;
+  };
+
+  g.claims.forEach(c => {
+    const b = document.createElement("button");
+    b.textContent = c.short_label || c.quote; b.dataset.id = c.event_id; b.setAttribute("aria-pressed", "false");
+    b.onclick = () => focus(c);
+    const li = document.createElement("li"); li.append(b); $("claims").append(li);
+  });
+
+  cy.on("tap", "node", e => {
+    const n = e.target.data();
+    $("detail").hidden = false;
+    $("detail").textContent = [n.label, n.kind, n.origin && "출처: " + (n.origin === "paper" ? "논문" : n.origin === "base" ? "교과서" : n.origin)].filter(Boolean).join("\n");
+  });
+}
+</script>
+</body>
+</html>
