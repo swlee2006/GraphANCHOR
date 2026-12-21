@@ -176,14 +176,17 @@ function drawConceptMap(){
     if(line==="dotted")span.title="설명 관계가 확인되지 않은 참고 연결입니다. 화살표가 없습니다.";
   }
   const elements=[...value.nodes.map(n=>{
-    return {data:{...n,label:n.label,event_height:28,size:n.size||32,color:n.kind==="concept"?({base:"#5188bb",paper:"#d87a8a",both:"#9877c2"}[n.source]):"#e3ede7"}};
+    const context=n.kind==="event"?(n.reading_context||[]).slice(0,1):[];
+    const detail=context.length?n.label+"\n"+context[0]:(n.reading_label||n.label);
+    const height=context.length?Math.max(48,18*(1+Math.ceil(context[0].length/19))):28;
+    return {data:{...n,label:n.label,display_label:detail,event_height:height,size:n.size||32,color:n.kind==="concept"?({base:"#5188bb",paper:"#d87a8a",both:"#9877c2"}[n.source]):"#e3ede7"}};
   }),
     ...value.edges.map(e=>({data:{...e,label:typeof readingMapEdgeLabel==="function"?readingMapEdgeLabel(e,value):eventRelationNames[e.label]||e.label,arrow:e.kind==="inter_event"&&e.label==="explicit_contrast"?"none":"triangle"}}))];
   const cy=cytoscape({container:eventCanvas,elements,layout:{name:"preset"},minZoom:.15,maxZoom:3,userZoomingEnabled:false,
     style:[
       {selector:"node",style:{label:"data(label)","font-family":"Segoe UI, Malgun Gothic, sans-serif","font-size":18,color:"#263a33","text-wrap":"wrap","text-max-width":135,"overlay-opacity":0}},
-      {selector:'node[kind="concept"]',style:{shape:"ellipse",width:"data(size)",height:"data(size)","background-color":"data(color)","border-width":0,"text-valign":"bottom","text-margin-y":8}},
-      {selector:'node[kind="event"]',style:{shape:"roundrectangle",width:"label",height:"data(event_height)",padding:8,"font-size":15,"text-max-width":95,"text-valign":"center","background-color":"data(color)","border-width":0}},
+      {selector:'node[kind="concept"]',style:{label:"data(display_label)",shape:"ellipse",width:"data(size)",height:"data(size)","background-color":"data(color)","border-width":0,"text-valign":"bottom","text-margin-y":8}},
+      {selector:'node[kind="event"]',style:{label:"data(display_label)",shape:"roundrectangle",width:"label",height:"data(event_height)",padding:8,"font-size":15,"text-max-width":145,"text-valign":"center","background-color":"data(color)","border-width":0}},
       {selector:"edge",style:{label:"data(label)","font-size":10,"text-background-color":"#f9fcfa","text-background-opacity":.95,"text-background-padding":2,"text-rotation":"autorotate","curve-style":"straight","target-arrow-shape":"data(arrow)","arrow-scale":.8,"line-color":"#bac3bd","target-arrow-color":"#bac3bd",width:1.2}},
       {selector:'edge[kind="explanation_candidate"]',style:{display:"none","line-style":"dashed","line-color":"#af8538","target-arrow-color":"#af8538","text-rotation":"none"}},
       {selector:'edge[kind="explanation_candidate"][requirement_reviewed=1]',style:{display:"element","line-color":"#7fa6c4","target-arrow-color":"#7fa6c4",width:1.8}},

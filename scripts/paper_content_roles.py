@@ -39,6 +39,11 @@ def validate(value,rows):
     for r in value.get('sentences',[]):
         id=r.get('id');roles=r.get('roles',[])
         if roles==[] and r.get('primary')=='other' and r.get('importance')==0:roles=['other'] # explicit peripheral primary, redundant list only
+        primary=r.get('primary')
+        # The primary is already explicitly supplied by the model. Restore it
+        # to a redundant, otherwise valid list instead of discarding the batch.
+        if isinstance(roles,list) and len(roles)==1 and roles[0] in ROLES and primary in ROLES and primary not in roles:
+            roles=[primary,*roles]
         if id not in expected or id in out:raise ValueError('Foreign or repeated content role ID')
         if r.get('primary') not in ROLES or not isinstance(roles,list) or not 1<=len(roles)<=2 or len(set(roles))!=len(roles) or not set(roles)<=ROLES.keys() or r['primary'] not in roles:raise ValueError('Invalid paper role')
         if type(r.get('importance')) is not int or not 0<=r['importance']<=3:raise ValueError('Invalid content importance')
@@ -101,8 +106,20 @@ def execute(run):
 
 def validate_selection(value,classified):
     selected=value.get('selected')
-    if not isinstance(selected,list) or not 1<=len(selected)<=8 or len(set(selected))!=len(selected) or any(id not in classified or classified[id]['importance']<2 for id in selected):raise ValueError('Invalid reading map selection')
-    return selected
+    if not isinstance(selected,list) or not selected or any(not isinstance(id,str) for id in selected) or len(set(selected))!=len(selected) or any(id not in classified or classified[id]['importance']<2 for id in selected):raise ValueError('Invalid reading map selection')
+    if len(selected)<=8:
+        return selected
+    # Preserve one explicitly selected sentence per available role, then fill
+    # the remaining display budget in the model's original order.
+    first_by_role={}
+    for id in selected:
+        first_by_role.setdefault(classified[id]['primary'],id)
+    kept=set(first_by_role.values())
+    for id in selected:
+        if len(kept)>=8:
+            break
+        kept.add(id)
+    return [id for id in selected if id in kept]
 
 
 def validate_review(value,rows,classified):

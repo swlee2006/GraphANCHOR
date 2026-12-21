@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from concept_event_projection import project_concepts
+from concept_event_projection import project_concepts, reading_context, quantified_label
 
 
 def event(eid, source, left="rna", right="dna", pid=None):
@@ -26,6 +26,14 @@ def match(b):
 
 
 class ResultLastProjectionTests(unittest.TestCase):
+    def test_time_and_count_survive_concept_projection(self):
+        frame=dict(quote='Two out of five samples failed within 72h.',
+                   qualifiers=[dict(role='ARGM-TMP',text='within 72h')],
+                   arguments=[dict(role='ARG0',text='Two out of five samples')])
+        self.assertEqual(reading_context(frame),['within 72h','Two out of five samples'])
+        self.assertEqual(quantified_label('Two out of five samples','out of five samples'),'Two out of five samples')
+        self.assertEqual(quantified_label('1000 randomized communities per island','randomized communities'),'1000 randomized communities')
+        self.assertEqual(quantified_label('communities were randomized','communities'),'communities')
     def test_expanded_selection_preserves_background_result_contribution_story(self):
         events=[event('p'+str(i),'paper') for i in range(4)]
         roles=['conclusion','result','background','result']

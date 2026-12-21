@@ -2,7 +2,7 @@ import json,sys,tempfile,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from stable_qwen import atomic_json,fingerprint
-from background_explanation_precision import apply,graph_grounding,parts,KEY
+from background_explanation_precision import apply,graph_grounding,parts,KEY,locator_scope_valid
 
 class PrecisionTests(unittest.TestCase):
  def test_explicit_different_scope_is_withheld_without_topic_specific_rules(self):
@@ -42,5 +42,18 @@ class PrecisionTests(unittest.TestCase):
         dict(part=2,source=0,quote='in the order of the sequence'),
         dict(part=3,source=1,quote=quote),dict(part=3,source=0,quote=quote)]
   self.assertEqual(graph_grounding(job,rows),['spatial','amino acids'])
+
+ def test_general_evidence_cannot_color_experimental_values_or_negated_condition(self):
+  job=dict(spans=['pollen tubes','within 72 hours','without an insect pollinator','pollen tubes grew faster under the specific experimental treatment'],
+           payload=dict(source_quotes=['Pollen tubes grow through the style of a flower.']))
+  rows=[dict(part=i,source=0,quote='Pollen tubes grow through the style') for i in range(4)]
+  self.assertEqual(graph_grounding(job,rows),['pollen tubes'])
+
+ def test_generic_or_comparative_locator_does_not_expand_a_related_fact(self):
+  self.assertFalse(locator_scope_valid('growth','the intrinsic rate of increase',[]))
+  self.assertFalse(locator_scope_valid('different body parts','pollen is placed on a part of the insect’s body',[]))
+  self.assertFalse(locator_scope_valid('dispersal and establishment','seeds disperse by wind',[]))
+  self.assertTrue(locator_scope_valid('pollen tubes','a pollen tube delivers sperm',[]))
+  self.assertTrue(locator_scope_valid('spatial','interactions between amino acids',['spatial or sequential connection']))
 
 if __name__=='__main__':unittest.main()

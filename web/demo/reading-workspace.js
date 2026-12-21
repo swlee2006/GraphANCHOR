@@ -399,7 +399,7 @@ function readingCoreOrderEdges(value){
 }
 
 function readingLayoutKey(cy,value){
-  return ['shared-directed-v7',value.paper_relations?.revision||value.paper_relations?.source_key||'',state.run,value.claims.map(c=>c.proposition_id+':'+(c.selection_basis?.content_role?.primary||'')).join(','),'paper-only-layout-v1',readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
+  return ['shared-directed-v9',value.paper_relations?.revision||value.paper_relations?.source_key||'',state.run,value.claims.map(c=>c.proposition_id+':'+(c.selection_basis?.content_role?.primary||'')).join(','),'paper-only-layout-v1',readingCoreOrderEdges(value).map(e=>e.id).sort().join(','),Math.round(cy.width()/60),Math.round(cy.height()/60)].join('|');
 }
 function arrangeReadingSources(cy,value){
   eventUI.readingScene=null;
@@ -490,7 +490,82 @@ function selectReadingBackgroundArea(point){
   const core=(eventUI.claimAreaRegions||[]).filter(r=>contains(r.points,point)).sort((a,b)=>a.area-b.area)[0];
   if(!core)return false;eventUI.selectedConcept=null;selectConceptClaim(core.claim);return true;
 }
+// Pick one pair of excerpts for orientation. Only show unresolved questions
+// attached to reviewed sentences. These cues do not estimate student ability.
+function readingOverviewPair(value,projection,saved){
+  const backgrounds=[],questions=[];
+  for(const claim of value.claims){
+    const role=claim.selection_basis?.content_role?.primary;
+    const parts=projection.parts.filter(p=>p.claim===claim.event_id);
+    if(role==='background'){
+      for(const part of parts){
+        const phrase=part.targetSpan?.trim();
+        if(!phrase||phrase.length>44||!claim.quote.toLowerCase().includes(phrase.toLowerCase()))continue;
+        const exact=part.conceptIds.some(id=>value.nodes.find(n=>n.id===id)?.label?.toLowerCase()===phrase.toLowerCase());
+        if(!exact&&part.scopeKind!=='claim-detail')continue;
+        backgrounds.push({claim,phrase,color:GraphAnchorBookLayers.colors(part)[0],
+          rank:Math.min(3,new Set(parts.map(p=>p.targetSpan)).size)});
+      }
+    }
+    if(!['method','result','contribution','conclusion'].includes(role))continue;
+    const unit=saved.knowledge.find(u=>u.id===claim.proposition_id&&u.quote===claim.quote);
+    const pending=unit?.preparation?.some(r=>r.status==='needs_review'&&r.question&&!r.not_for_preparation);
+    if(!pending)continue;
+    const candidates=[
+      ['모형과 관측값 비교',/\b\d[\d,]*\s+(?:randomi[sz]ed|simulated|permuted)\s+[\w-]+/i],
+      ['분석 방법',/\b(?:regression tree analysis|linear mixed models?|principal component analysis|logistic regression|phylogenetic analysis|Bayesian inference)\b/i],
+      ['관찰 시간 조건',/\b(?:within|after|before|for)\s+\d+(?:\.\d+)?\s*(?:h|hours?|days?|min|minutes?|seconds?)\b/i],
+      ['결과 비교',/\b(?:significantly\s+)?(?:greater|lower|higher|fewer|smaller)\s+[\w-]+/i]
+    ];
+    for(const [rank,[label,pattern]] of candidates.entries()){
+      if(rank===0&&!/compar|observed/i.test(claim.quote))continue;
+      if(rank===3&&role!=='result')continue;
+      const phrase=claim.quote.match(pattern)?.[0];
+      if(!phrase||parts.some(p=>p.whole||p.graphSpans?.some(span=>typeof span==='string'&&span.toLowerCase().includes(phrase.toLowerCase()))))continue;
+      const controlComparison=rank===3&&/\bcontrol(s| group)?\b/i.test(claim.quote);
+      const context=rank===2?claim.quote.slice(0,claim.quote.indexOf(phrase)).match(/\b(?:reached|arrived|grew|developed|occurred|measured|observed|recorded)\b(?:\s+[\w-]+){0,3}\s*$/i):null;
+      questions.push({claim,phrase:context?context[0]+phrase:phrase,
+        label:controlComparison?'대조군과 결과 비교':label,rank:controlComparison?1.5:rank});
+    }
+  }
+  const background=backgrounds.sort((a,b)=>b.rank-a.rank)[0];
+  const question=questions.sort((a,b)=>a.rank-b.rank)[0];
+  return background&&question?[background,question]:[];
+}
+
+function installReadingOverviewPair(value){
+  eventCanvas.querySelector('.reading-pair')?.remove();
+  const strip=el('div',undefined,'reading-pair');
+  eventCanvas.append(strip);
+  let lastParts,lastValue,pair=[];
+  return (visible)=>{
+    if(typeof readingSupport==='undefined')return [];
+    const saved=readingSupport.value,parts=readingSupport.projection?.parts;
+    strip.hidden=!visible||!readingSupport.overlay||!parts?.length||!saved||readingSupport.run!==state.run;
+    if(strip.hidden)return [];
+    if(lastParts!==parts||lastValue!==saved){
+      lastParts=parts;lastValue=saved;
+      pair=readingOverviewPair(value,readingSupport.projection,saved);
+      strip.replaceChildren();
+      for(const item of pair){
+        const number=String(item.claim.number).padStart(2,'0');
+        const button=el('button');
+        button.type='button';
+        button.style.setProperty('--cue',item.color||'#4d5663');
+        const label=item.label?'논문에서 확인 · '+item.label:'교재로 복습 · 배경 개념';
+        button.append(el('small',number+'  '+label),el('strong',item.phrase));
+        button.title=item.claim.quote;
+        button.onclick=()=>selectConceptClaim(item.claim.event_id);
+        strip.append(button);
+      }
+    }
+    strip.hidden=!pair.length;
+    return pair;
+  };
+}
+
 function installClaimHighlights(cy,value){
+  const updatePair=installReadingOverviewPair(value);
   eventUI.previewClaim=null;
   eventCanvas.querySelectorAll(".claim-area-canvas").forEach(n=>n.remove());
   const canvas=document.createElement("canvas");canvas.className="claim-area-canvas";eventCanvas.prepend(canvas);
@@ -505,6 +580,7 @@ function installClaimHighlights(cy,value){
     cy.edges().removeClass("group-connection-replaced");cy.elements().removeClass("background-preview");
     const active=eventUI.previewClaim||eventUI.focusClaim;
     const showDetails=typeof readingMapDetailsVisible==='function'?readingMapDetailsVisible(cy):true;
+    const pair=updatePair(!showDetails&&claimAreaInput.checked);
     eventUI.claimAreaRegions=[];eventUI.claimLabelHits=[];
     if(!claimAreaInput.checked){handles?.end();return;}
     if(typeof GraphAnchorReadingOverlay!=='undefined'){
@@ -524,23 +600,25 @@ function installClaimHighlights(cy,value){
         const evidence=typeof readingSupport!=='undefined'&&readingSupport.overlay&&!showDetails
           ?(readingSupport.projection?.parts||[]).filter(part=>part.claim===claim.event_id):[];
         const evidenceColors=[...new Set(evidence.flatMap(part=>GraphAnchorBookLayers.colors(part)))];
-        const badgeWidth=evidenceColors.length?16:0;
+        const badgeWidth=evidenceColors.length&&!pair.some(item=>item.claim===claim)?16:0;
         const width=context.measureText(title).width+10+badgeWidth;
         const cx=points.reduce((s,p)=>s+p.x,0)/points.length,top=Math.min(...points.map(p=>p.y));
-        const sentence=cy.nodes().filter(n=>claim.member_event_ids.includes(n.id())).renderedBoundingBox({includeLabels:true});
+        const representative=cy.getElementById(claim.event_id);
+        const sentence=(representative.length?representative:cy.nodes().filter(n=>claim.member_event_ids.includes(n.id()))).renderedBoundingBox({includeLabels:true});
         const sx=(sentence.x1+sentence.x2)/2;
         // A shared concept can stretch an enclosure into another stage. Anchor
         // its role label at the sentence itself so the reading order stays visible.
         const choices=claim.selection_basis?.content_role?
-          [{x:cx-width/2,y:top-25},{x:sx-width/2,y:sentence.y1-27},{x:sentence.x2+7,y:sentence.y1-8},{x:sentence.x1-width-7,y:sentence.y1-8}]:
+          [{x:sx-width/2,y:sentence.y1-27},{x:sentence.x2+7,y:sentence.y1-8},{x:sentence.x1-width-7,y:sentence.y1-8},{x:sx-width/2,y:sentence.y2+5}]:
           [{x:cx-width/2,y:top-19},{x:box.x1-5,y:box.y1-22},{x:cx-width/2,y:top+4},{x:box.x2-width,y:box.y2+4}];
         const nodeBoxes=cy.nodes().filter(n=>n.data('kind')!=='support-space').map(n=>n.renderedBoundingBox({includeLabels:true}));
         const overlap=(a,b)=>Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1))*Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1));
         const candidates=choices.map(p=>({x1:p.x,y1:p.y,x2:p.x+width,y2:p.y+23})).filter(p=>p.x1>=3&&p.y1>=3&&p.x2<=w-3&&p.y2<=h-3);
         const label=candidates.sort((a,b)=>[...eventUI.claimLabelHits,...nodeBoxes].reduce((s,o)=>s+overlap(a,o)-overlap(b,o),0))[0];
         if(label&&!muted){
-          context.fillStyle='#fffafb';context.beginPath();context.roundRect(label.x1,label.y1,width,23,6);context.fill();
-          if(evidenceColors.length){
+          const cue=pair.find(item=>item.claim===claim);
+          context.fillStyle=cue?(cue.color||'#4d5663'):'#fffafb';context.beginPath();context.roundRect(label.x1,label.y1,width,23,6);context.fill();
+          if(evidenceColors.length&&!cue){
             const x=label.x1+10,y=label.y1+11.5,radius=5;
             const partial=evidence.every(part=>part.partialScope);
             context.save();context.beginPath();context.arc(x,y,radius,0,Math.PI*2);context.clip();
@@ -548,7 +626,7 @@ function installClaimHighlights(cy,value){
             evidenceColors.forEach((color,i)=>{context.fillStyle=color;context.fillRect(x-radius+i*10/evidenceColors.length,y-radius,10/evidenceColors.length+1,10);});
             context.restore();context.beginPath();context.arc(x,y,radius,0,Math.PI*2);context.strokeStyle=evidenceColors[0];context.lineWidth=1.35;context.stroke();
           }
-          context.fillStyle='#965260';context.fillText(title,label.x1+5+badgeWidth,label.y1+16);
+          context.fillStyle=cue?'white':'#965260';context.fillText(title,label.x1+5+badgeWidth,label.y1+16);
           eventUI.claimLabelHits.push({...label,claim:claim.event_id,evidence:evidenceColors.length>0});
         }
         eventUI.claimAreaRegions.push({claim:claim.event_id,points,nodeIds:group.map(n=>n.id()),area:box.w*box.h});
@@ -593,11 +671,14 @@ function installClaimHighlights(cy,value){
             // Overview labels are hidden: their invisible bounds and a fixed
             // screen padding must not exaggerate a small explanatory aspect.
             const padding=Math.max(2,Math.min(10,10*cy.zoom()));
-            const b=nodes.renderedBoundingBox({includeLabels:showDetails});
+            const includeLabel=n=>showDetails&&!part.facet&&(!n.data('reading_label')||n.data('reading_label')===n.data('label'));
+            const boxes=nodes.map(n=>n.renderedBoundingBox({includeLabels:includeLabel(n)}));
+            const b={x1:Math.min(...boxes.map(q=>q.x1)),y1:Math.min(...boxes.map(q=>q.y1)),x2:Math.max(...boxes.map(q=>q.x2)),y2:Math.max(...boxes.map(q=>q.y2))};
+            b.w=b.x2-b.x1;b.h=b.y2-b.y1;
             box={x1:b.x1-padding,y1:b.y1-padding,x2:b.x2+padding,y2:b.y2+padding,w:b.w+2*padding,h:b.h+2*padding};
             // A participant patch surrounds its own node/label, never its predicate.
             GraphAnchorReadingOverlay.outline(context,GraphAnchorReadingOverlay.hull(nodes.map(n=>{
-              const q=n.renderedBoundingBox({includeLabels:showDetails});return [{x:q.x1-padding,y:q.y1-padding},{x:q.x2+padding,y:q.y1-padding},{x:q.x2+padding,y:q.y2+padding},{x:q.x1-padding,y:q.y2+padding}];}).flat()));
+              const q=n.renderedBoundingBox({includeLabels:includeLabel(n)});return [{x:q.x1-padding,y:q.y1-padding},{x:q.x2+padding,y:q.y1-padding},{x:q.x2+padding,y:q.y2+padding},{x:q.x1-padding,y:q.y2+padding}];}).flat()));
             GraphAnchorBookLayers.paint(context,part,box,part.partialScope ? .24 : .36);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=selected?2.4:1.3;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
           }else{
             const n=cy.getElementById(part.slotId);if(!n.length)continue;
@@ -605,8 +686,8 @@ function installClaimHighlights(cy,value){
             const detailed=showDetails&&focused;
             const width=detailed?Math.min(205,Math.max(155,215*cy.zoom())):Math.max(12,70*cy.zoom()),height=detailed?62:Math.max(7,22*cy.zoom());
             const x=center.x-width/2,y=center.y-height/2;
-            const anchor=cy.getElementById(part.event);const a=anchor.length?anchor.renderedPosition():center;
-            if(detailed){context.beginPath();context.moveTo(a.x,a.y);context.lineTo(center.x,center.y);context.strokeStyle='rgba(51,122,169,.6)';context.lineWidth=1;context.setLineDash([4,4]);context.stroke();context.setLineDash([]);}
+            const anchor=cy.getElementById(part.anchorEvent??part.event);const a=anchor.length?anchor.renderedPosition():center;
+            if(detailed&&part.anchorEvent!==null){context.beginPath();context.moveTo(a.x,a.y);context.lineTo(center.x,center.y);context.strokeStyle='rgba(51,122,169,.6)';context.lineWidth=1;context.setLineDash([4,4]);context.stroke();context.setLineDash([]);}
             context.beginPath();context.roundRect(x,y,width,height,detailed?8:4);GraphAnchorBookLayers.paint(context,part,{x1:x,y1:y,x2:x+width,y2:y+height},detailed ? .13 : .35);context.strokeStyle=GraphAnchorBookLayers.colors(part)[0];context.lineWidth=selected?2.4:1.2;context.setLineDash(part.partialScope?[3,3]:[]);context.stroke();context.setLineDash([]);
             if(detailed&&x>=0&&x+width<=w&&y>=0&&y+height<=h){
               const topic=part.text||'교재 배경';context.font='600 12px Segoe UI, Malgun Gothic, sans-serif';context.textAlign='center';context.fillStyle='#235e89';

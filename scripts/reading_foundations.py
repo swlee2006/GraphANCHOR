@@ -60,7 +60,36 @@ def candidate_passages(database, requirement, target, limit=8, *, exclude_page=N
     from textbook_requirement_retrieval import connect, search, assemble_passages, vocabulary_anchors, referenced_passages
     ranked = rank_sources(database, requirement, target, limit=18)
     channels = [ranked]
+    exact_definitions = []
     with connect(database) as con:
+        # Search short, conjunctive textbook topics before asking the OR
+        # fallback to match a long paper-specific question. Generic measurement
+        # wording otherwise promotes unrelated passages containing "measure".
+        import re
+        generic = re.compile(r'\b(?:measurement|measurements|definition|definitions|comparison|mechanism|mechanisms)\b', re.I)
+        phrases = [generic.sub('', requirement['label']).strip(), *requirement['terms']]
+        anchor = requirement.get('anchor', '')
+        if 2 <= len(anchor.split()) <= 5:
+            phrases.append(anchor)
+        for phrase in dict.fromkeys(phrases):
+            topics = generic.sub('', phrase).strip().split()
+            if 2 <= len(topics) <= 5:
+                query=' '.join(topics).casefold()
+                for row in search(con, query, 'glossary', 5, require_all=True):
+                    term=row.get('extra',{}).get('label',row.get('heading','')).casefold()
+                    if term and (' '+query+' ').find(' '+term+' ')>=0 and row['id'] not in {r['id'] for r in exact_definitions}:
+                        exact_definitions.append(row)
+                rows = search(con, ' '.join(topics), 'body', 6, require_all=True)
+                if rows:
+                    channels.append(assemble_passages(database, rows))
+                if len(topics) > 2:
+                    for i in range(len(topics)-1):
+                        pair = ' '.join(topics[i:i+2])
+                        rows = search(con, pair, 'body', 3, require_all=True)
+                        if rows:
+                            channels.append(assemble_passages(database, rows))
+        # Retain capacity for the original diversified search as well.
+        channels = channels[:5]
         for phrase in requirement['terms']:
             rows = search(con, phrase, 'body', 5, require_all=True) or search(con, phrase, 'body', 5)
             channels.append(assemble_passages(database, rows))
@@ -72,7 +101,10 @@ def candidate_passages(database, requirement, target, limit=8, *, exclude_page=N
     # fragment on the same page consumes the page-diversity quota.
     table_rows=[r for r in ranked if r.get('extra',{}).get('source')=='publisher_table_cell'
                 and (exclude_page is None or not exclude_page(r['page']))][:min(2,limit)]
-    out=list(table_rows);seen={r['id'] for r in out};pages=Counter(r['page'] for r in out)
+    out=[r for r in exact_definitions[:2] if exclude_page is None or not exclude_page(r['page'])]
+    out.extend(r for r in table_rows if r['id'] not in {item['id'] for item in out})
+    out=out[:limit];seen={r['id'] for r in out};pages=Counter(r['page'] for r in out)
+    if len(out)>=limit:return out
     for index in range(max([len(c) for c in channels] or [0])):
         for channel in channels:
             if index >= len(channel):

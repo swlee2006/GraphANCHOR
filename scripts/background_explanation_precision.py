@@ -20,13 +20,51 @@ narrower part of it. Color only the exact part explained. A textbook foundation 
 concept or relationship used in a paper method without explaining the method's implementation.
 Reject if the quotes do not explain even a useful narrower part of the question.
 """
-GRAPH_PROMPT=prompt_text("reading_prompts","PRECISION_graph_aspects")
+ORIGINAL_GRAPH_PROMPT=prompt_text("reading_prompts","PRECISION_graph_aspects")
+GRAPH_PROMPT=ORIGINAL_GRAPH_PROMPT + """
+Treat familiar participants, the paper's assertion about them, and experimental
+conditions as separate targets. For a partial answer, choose atomic terms or
+short independently supported phrases (at most seven words). Do not include
+numbers, treatment groups, named study organisms, directions of effects, or
+negation unless the quoted textbook fact independently establishes that detail.
+Do not confuse a general definition of a measurement with its experimental value.
+Example: Paper: "Fertilized ovules became seeds in the treatment group after 72 hours."
+If the source describes ovules developing into seeds, link the relevant
+participants and general development only, never the treatment or elapsed time.
+"""
 BASE_KEY=fingerprint([PROMPT,"generic-source-grounding-v3"])
-PRIOR_ALIGNMENT_KEY=fingerprint([BASE_KEY,GRAPH_PROMPT,"independent-map-locators-v1"])
-KEY=fingerprint([BASE_KEY,GRAPH_PROMPT,"independent-map-locators-v2"])
+PRIOR_ALIGNMENT_KEY=fingerprint([BASE_KEY,ORIGINAL_GRAPH_PROMPT,"independent-map-locators-v1"])
+LEGACY_ALIGNMENT_KEY=fingerprint([BASE_KEY,ORIGINAL_GRAPH_PROMPT,"independent-map-locators-v2"])
+ALIGNMENT_AUDIT="""Check each proposed paper-location/textbook-excerpt pair independently.
+Return {"decisions":[{"id":"provided ID","keep":true}]} for every ID.
+Keep a participant or general concept only when the excerpt actually explains its
+meaning, role or mechanism in this reading context. A general fact about a similar
+topic is insufficient evidence for the observed relationship, comparative direction,
+specific organism, numeric condition or experimental outcome. Do not infer an
+unmentioned outcome from lexical proximity. For example, a statement about ovules
+developing into seeds does not explain flowers dropping off after self-pollination.
+Accept meaningful semantic equivalents even when wording differs. The review's
+scope and limitation restrict what the excerpt can support. No additional facts.
+"""
+ROUND2_KEY=fingerprint([BASE_KEY,GRAPH_PROMPT,"independent-map-locators-v3"])
+ROUND3_KEY=fingerprint([BASE_KEY,GRAPH_PROMPT,ALIGNMENT_AUDIT,"independent-map-locators-v4"])
+ALIGNMENT_AUDIT += """
+Disambiguate the entity being described, especially when two fields use the same
+word. For example intrinsic population increase is not individual seedling growth;
+total species richness is not necessarily a particular functional diversity metric.
+If the text explains one participant in a coordinated list, accept that participant
+only. For a modifier such as fast, large, or absent, require evidence of that
+property of the same entity, not a nearby analogy.
+"""
+ROUND4_KEY=fingerprint([BASE_KEY,GRAPH_PROMPT,ALIGNMENT_AUDIT,"independent-map-locators-v5"])
+KEY=fingerprint([ROUND4_KEY,"explicit-locator-boundary-v1"])
 STORED_KEYS={
  KEY,
  PRIOR_ALIGNMENT_KEY,
+ LEGACY_ALIGNMENT_KEY,
+ ROUND2_KEY,
+ ROUND3_KEY,
+ ROUND4_KEY,
  BASE_KEY,
  'fb4bced7c391656675e2cebe91c77e3f082d138c916931306657afb4f2c75e2a',
  '2b4c17faaea3f16f288e08844abd859369ae6305253a4c1a5b3db4f71b9ca365',
@@ -101,6 +139,29 @@ def complete_decision(job,row):
          and all(isinstance(row.get(key),str) and 8<=len(row[key])<=1200
                  for key in ('reason','explanation','bridge','limitation')))
 
+def locator_scope_valid(span, proof, candidates, allow_relation_span=False):
+ def words(text):
+  return {re.sub(r'(?:s)$','',w) if len(w)>3 else w for w in re.findall(r'[a-z0-9]+',text.lower())}
+ if not allow_relation_span:
+  if len(span.split())>7 or re.search(r'[,;]|\b(?:and|whereas|versus)\b',span,re.I):
+   return False
+  if re.search(r'\b(?:different|higher|lower|greater|less|more|fewer)\b',span,re.I) and not re.search(r'\b(?:different|distinct|separate|varies|vary|higher|lower|greater|less|more|fewer|increase|decrease)\b',proof,re.I):
+   return False
+ # Isolated, nonliteral words are poor scope locators: a general principle
+ # can be useful without explaining the paper's exact term. Explicit
+ # alternatives can still be placed independently (e.g. spatial or sequential).
+ if len(words(span))==1 and not words(span)<=words(proof):
+  alternative=any(re.search(r'\b'+re.escape(span)+r'\s+or\b|\bor\s+'+re.escape(span)+r'\b',candidate,re.I) for candidate in candidates)
+  if not alternative:
+   return False
+ numbers=re.findall(r'(?<!\w)\d+(?:[.,]\d+)?',span)
+ if any(not re.search(r'(?<!\w)'+re.escape(number)+r'(?![\d.,])',proof) for number in numbers):
+  return False
+ if re.search(r'\b(?:without|never|not|failed to|absence of)\b',span,re.I) and not re.search(r'\b(?:without|never|not|failed|absence|cannot|no)\b',proof,re.I):
+  return False
+ return not re.search(r'\bor\b',span,re.I)
+
+
 def grounded_graph_links(job,links):
  from document_flow import evidence_span
  spans=job['spans']
@@ -115,9 +176,11 @@ def grounded_graph_links(job,links):
   if not isinstance(proof,str) or len(proof.split())<4 or not evidence_span(quotes[source],proof):
    continue
   span=spans[index]
-  # Alternatives receive separate marks even when both are supported.
-  if not re.search(r'\bor\b',span,re.I):
-   record=dict(span=span,source=source)
+  # A broad quoted clause is not an independently located textbook fact.
+  # Keep exact numeric and negative conditions only when that evidence itself
+  # contains them; the narrower principle remains available in the inspector.
+  if locator_scope_valid(span,proof,spans,job.get('allow_relation_span',False)):
+   record=dict(span=span,source=source,quote=proof)
    if record not in grounded:grounded.append(record)
  return grounded
 
@@ -132,10 +195,17 @@ def execute(run):
  from execution_protocol import cache_allowed
  saved=json.loads(path.read_text()) if path.is_file() else {}
  reusable=cache_allowed(run) and saved.get('input_key')==key
- if reusable and saved.get('prompt_key')==KEY and not saved['summary'].get('alignment_pending'):
+ if reusable and saved.get('prompt_key')==KEY and not saved['summary'].get('alignment_pending') and not saved['summary'].get('incomplete'):
   return dict(cached=True,**saved['summary'])
- previous={r['evidence_key']:r for r in saved.get('reviews',[])
-           if not r.get('validation_incomplete')} if reusable and saved.get('prompt_key') in {BASE_KEY,KEY} else {}
+ previous={}
+ if cache_allowed(run) and saved.get('prompt_key') in {BASE_KEY,LEGACY_ALIGNMENT_KEY,ROUND2_KEY,ROUND3_KEY,ROUND4_KEY,KEY}:
+  for r in saved.get('reviews',[]):
+   if r.get('validation_incomplete'):
+    continue
+   previous[r['evidence_key']]=dict(r)
+   if saved.get('prompt_key') not in {KEY,ROUND4_KEY}:
+    previous[r['evidence_key']].pop('graph_spans',None)
+    previous[r['evidence_key']].pop('graph_evidence',None)
  targets={t['id']:t for t in base.get('targets',[])};jobs=[];integrity=[]
  import fitz
  from source_pdf import locate_quote
@@ -160,7 +230,7 @@ def execute(run):
     integrity.append(dict(evidence_key=fingerprint(r),keep=False,validation_incomplete=True,reason='교과서 인용 구간을 PDF 원문에서 정확하게 확인하지 못해 설명 표시를 보류합니다.'))
     continue
    target=targets[r['target']];spans=parts(target,r)
-   jobs.append(dict(id=str(len(jobs)+1),evidence_key=fingerprint(r),row=r,spans=spans,payload=dict(question=r['question'],target=target['quote'],context=target.get('source_context','')[:2200],target_parts=[dict(index=i,text=t) for i,t in enumerate(spans)],source_quotes=[s['quote'] for s in sources],proposed={k:r.get(k) for k in ['status','explanation','bridge','limitation']})))
+   jobs.append(dict(id=str(len(jobs)+1),evidence_key=fingerprint(r),row=r,spans=spans,allow_relation_span=r['status']=='confirmed' and r.get('scope')=='same_scope' and r.get('relation') in {'provides_principle','explains_process','explains_measure'},payload=dict(question=r['question'],target=target['quote'],context=target.get('source_context','')[:2200],target_parts=[dict(index=i,text=t) for i,t in enumerate(spans)],source_quotes=[s['quote'] for s in sources],proposed={k:r.get(k) for k in ['status','explanation','bridge','limitation']})))
  def review(batch):
   from book_background import parse_book_review
   decisions={};requests=0;pending=batch
@@ -202,7 +272,7 @@ def execute(run):
   for job in batch:
    data=job['payload'];answer=retained[job['evidence_key']]
    tasks.append(dict(id=job['id'],paper=data['target'],question=data['question'],
-                     reviewed_answer=answer['explanation'],reviewed_limit=answer['limitation'],
+                     reviewed_answer=answer['explanation'],reviewed_limit=answer['limitation'],reviewed_target=answer['target_span'],scope=job['row'].get('scope'),status=answer['status'],
                      parts=data['target_parts'],source_quotes=data['source_quotes']))
   try:
    value,cost=safe_call(folder,'graph_aspects',GRAPH_PROMPT,dict(tasks=tasks),4096,
@@ -211,12 +281,56 @@ def execute(run):
    return {j['evidence_key']:None for j in batch},dict(requests=0)
   rows=value.get('mappings',[]) if isinstance(value,dict) else []
   links={str(r.get('id')):r['links'] for r in rows if isinstance(r,dict) and isinstance(r.get('links'),list)} if isinstance(rows,list) else {}
-  return {j['evidence_key']:grounded_graph_links(j,links[j['id']]) if j['id'] in links else None for j in batch},dict(requests=cost['requests'])
+  missing=[task for task in tasks if task['id'] not in links]
+  if missing:
+   try:
+    repair,spent=safe_call(folder,'graph_aspects_missing_repair',GRAPH_PROMPT,dict(tasks=missing,validation_error='Return one mapping per ID, even if its links list is empty.'),4096,thinking_mode='disabled',json_parser=parse_book_review)
+    rows=repair.get('mappings',[]) if isinstance(repair,dict) else []
+    links.update({str(r['id']):r['links'] for r in rows if isinstance(r,dict) and 'id' in r and isinstance(r.get('links'),list)})
+    cost['requests']+=spent['requests']
+   except (ValueError,TypeError,TimeoutError,httpx.TransportError,APIError):
+    pass
+  grounded={j['evidence_key']:grounded_graph_links(j,links[j['id']]) if j['id'] in links else None for j in batch}
+  def normalized(text):
+   return ' '.join(re.findall(r'[a-z0-9]+',text.lower()))
+  uncertain=[]
+  for job in batch:
+   for i,link in enumerate(grounded[job['evidence_key']] or []):
+    # A literal concept is cheap to retain. Independently review semantic
+    # mappings and longer claims with potential scope shift.
+    span=normalized(link['span']);proof=normalized(link['quote'])
+    if job['row'].get('status')=='partial' or job['row'].get('scope')!='same_scope' or (' '+span+' ') not in (' '+proof+' ') or len(span.split())>3:
+     uncertain.append(dict(id=f"{job['id']}:{i}",paper=job['payload']['target'],part=link['span'],excerpt=link['quote'],
+                           source_context=job['payload']['source_quotes'][link['source']], question=job['payload']['question'],
+                           reviewed_answer=retained[job['evidence_key']]['explanation'],limitation=retained[job['evidence_key']]['limitation']))
+  if uncertain:
+   accepted=set();decided=set()
+   try:
+    verdict,audit_cost=safe_call(folder,'graph_scope_audit',ALIGNMENT_AUDIT,dict(tasks=uncertain),4096,thinking_mode='disabled',json_parser=parse_book_review)
+    if isinstance(verdict,dict):
+     decisions=[row for row in verdict.get('decisions',[]) if isinstance(row,dict) and type(row.get('keep')) is bool and 'id' in row]
+     decided={str(row['id']) for row in decisions}
+     accepted={str(row['id']) for row in decisions if row['keep']}
+    cost['requests']+=audit_cost['requests']
+   except (ValueError,TypeError,TimeoutError,httpx.TransportError,APIError):
+    pass
+   checked={row['id'] for row in uncertain}
+   for job in batch:
+    key=job['evidence_key']
+    if grounded[key] is not None:
+     if any(id.startswith(job['id']+':') and id not in decided for id in checked):
+      grounded[key]=None
+     else:
+      grounded[key]=[link for i,link in enumerate(grounded[key]) if f"{job['id']}:{i}" not in checked or f"{job['id']}:{i}" in accepted]
+  return grounded,dict(requests=cost['requests'])
  reviews=list(integrity);costs=[]
  pending=[]
  for job in jobs:
   old=previous.get(job['evidence_key'])
   if old:
+   if saved.get('prompt_key')==ROUND4_KEY and not old.get('alignment_pending') and 'graph_evidence' in old:
+    approved=[link for link in old['graph_evidence'] if link.get('quote') and locator_scope_valid(link['span'],link['quote'],job['spans'],job['allow_relation_span'] and old['status']=='confirmed')]
+    old.update(graph_evidence=approved,graph_spans=list(dict.fromkeys(link['span'] for link in approved)))
    reviews.append(old)
   else:
    pending.append(job)

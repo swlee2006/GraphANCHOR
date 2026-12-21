@@ -41,12 +41,17 @@ function applyReadingSupport(){
   }
 
   cy.nodes().removeStyle('background-color border-color pie-size pie-1-background-color pie-1-background-size pie-2-background-color pie-2-background-size pie-3-background-color pie-3-background-size pie-4-background-color pie-4-background-size');
-  cy.elements().removeClass('textbook-explained textbook-explained-node textbook-supported-facet paper-content-node');
+  cy.edges('.textbook-relation-facet').removeStyle('line-color target-arrow-color');
+  cy.elements().removeClass('textbook-explained textbook-relation-facet textbook-explained-node textbook-supported-facet paper-content-node');
   const paperIds=new Set(value.claims.flatMap(c=>c.focus_node_ids));
   cy.nodes().filter(n=>n.data('kind')==='concept'&&paperIds.has(n.id())).addClass('paper-content-node');
   const visibleConcepts=new Set(projection.parts.flatMap(p=>p.conceptIds||[])),visibleEdges=new Set(projection.parts.flatMap(p=>p.edgeIds||[]));
   if(readingSupport.overlay&&projection.parts.length){
     cy.edges().filter(e=>projection.edgeIds.has(e.id())&&visibleEdges.has(e.id())).addClass('textbook-explained');
+    for(const part of projection.parts.filter(p=>p.scopeKind==='relation-facet')){
+      const color=GraphAnchorBookLayers.colors(part)[0];
+      cy.edges().filter(e=>part.edgeIds.includes(e.id())&&!projection.edgeIds.has(e.id())).addClass('textbook-relation-facet').style({'line-color':color,'target-arrow-color':color});
+    }
     cy.nodes().filter(n=>projection.nodeIds.has(n.id())&&visibleConcepts.has(n.id())).addClass('textbook-explained-node');
     cy.nodes().filter(n=>projection.facetNodeIds.has(n.id())&&visibleConcepts.has(n.id())&&!projection.nodeIds.has(n.id())).addClass('textbook-supported-facet');
   }
@@ -54,6 +59,7 @@ function applyReadingSupport(){
     cy.scratch('textbookSupportStyles',true);
     cy.style().selector('node.paper-content-node').style({'background-color':'#939b98'})
       .selector('edge.textbook-explained').style({'line-color':'#2f80bd','target-arrow-color':'#2f80bd',width:3.1})
+      .selector('edge.textbook-relation-facet').style({'line-style':'dashed',width:2.4})
       .selector('node.textbook-supported-facet').style({'background-color':'#b0d3ee','border-color':'#4287b9','border-width':2,'border-style':'dashed'})
       .selector('node.textbook-explained-node').style({'background-color':'#5d9fcd','border-color':'#2f80bd','border-width':2}).update();
   }
@@ -64,6 +70,9 @@ function applyReadingSupport(){
   eventLegend.replaceChildren();
   for(const [color,label] of [['#939b98','논문의 개념 · 붉은 영역은 핵심 문장'],['#3578ad','문장 번호 옆 점 = 교재 근거 있음 · 확대하면 설명 범위 표시']]){
     const span=el('span'),mark=el('b');mark.style.backgroundColor=color;span.append(mark,document.createTextNode(label));eventLegend.append(span);
+  }
+  if(projection.parts.some(p=>p.scopeKind==='relation-facet')){
+    const span=el('span', '교재색 점선 = 관계 일부의 교재 근거');eventLegend.append(span);
   }
   let supportMessage;
   if(!readingSupport.overlay) supportMessage='교재 설명 표시가 꺼져 있습니다.';
@@ -91,6 +100,18 @@ function renderReadingSupport(){
   const visibleSelection=readingSupport.overlay&&selection?.run===state.run&&selection.claim===claim.event_id&&
     readingSupport.projection?.parts.some(part=>part.preparationId===selection.preparationId||part.relatedPreparationIds?.includes(selection.preparationId));
   if(quote){markReadingSupportText(quote,unit,visibleSelection?selection:null);if(unit.coverage.covered.length&&!quote.querySelector('[data-support]'))core.append(el('small','관련 배경 설명은 있지만 정확히 설명되는 구절 범위를 확정하지 못해 지도와 문장 전체를 파랗게 칠하지 않았습니다.'));}
+  core.querySelector('.reading-next-question')?.remove();
+  const pending=(unit.preparation||[]).filter(r=>r.status==='needs_review'&&r.question&&!r.not_for_preparation);
+  const role=claim.selection_basis?.content_role?.primary;
+  const order=['result','contribution','conclusion'].includes(role)
+    ?{compare:0,why:1,how:2,when:3,what:4}
+    :{how:0,compare:1,why:2,when:3,what:4};
+  pending.sort((a,b)=>(order[a.intent]??5)-(order[b.intent]??5));
+  if(pending.length){
+    const next=el('aside',undefined,'reading-next-question');
+    next.append(el('small','교재에서 아직 확인하지 못한 내용'),el('p',pending[0].question));
+    core.append(next);
+  }
   eventDetails.querySelector('.workspace-coverage')?.remove();
   const evidence=renderReadinessUnit(unit);evidence.id='reading-support-evidence';
   const duplicate=evidence.querySelector('.readiness-quote');duplicate?.remove();core.after(evidence);icons();
@@ -104,8 +125,11 @@ function markReadingSupportText(root,unit,selection=null){
   }
   for(const r of unit.preparation||[]){
     if(r.status!=='confirmed'||r.intent!=='what'||r.relation!=='defines'||!r.source?.quote||!r.target_span||r.target!==unit.id)continue;
-    if(!eventUI.result?.nodes.some(n=>n.kind==='concept'&&n.label.normalize('NFKC').toLowerCase()===r.target_span.normalize('NFKC').toLowerCase()))continue;
-    const start=text.indexOf(r.target_span);if(start>=0&&text.lastIndexOf(r.target_span)===start)ranges.push([start,start+r.target_span.length]);
+    const locations=Array.isArray(r.graph_spans)?r.graph_spans:[r.target_span];
+    for(const location of locations){
+      if(!eventUI.result?.nodes.some(n=>n.kind==='concept'&&n.label.normalize('NFKC').toLowerCase()===location.normalize('NFKC').toLowerCase()))continue;
+      const start=text.indexOf(location);if(start>=0&&text.lastIndexOf(location)===start)ranges.push([start,start+location.length]);
+    }
   }
   const selectedSpans=selection?.graphSpans??[selection?.targetSpan];
   for(const selected of selectedSpans){
@@ -139,11 +163,14 @@ function fitReadingRegions(claims,extraIds=[]){
   if(extraIds.length){const b=readingEventGroup(cy,extraIds).nodes().boundingBox({includeLabels:true});points.push({x:b.x1-28,y:b.y1-28},{x:b.x2+28,y:b.y2+28});}
   if(!points.length)return;
   const x1=Math.min(...points.map(p=>p.x)),x2=Math.max(...points.map(p=>p.x)),y1=Math.min(...points.map(p=>p.y)),y2=Math.max(...points.map(p=>p.y));
-  const padding=innerWidth<=650?24:48,zoom=Math.min(1.4,(cy.width()-padding*2)/Math.max(1,x2-x1),(cy.height()-padding*2)/Math.max(1,y2-y1));
+  const overview=!eventUI.focusClaim&&claims.length===graphValue.claims.length;
+  const inset=overview&&readingSupport.run===state.run&&readingSupport.value&&readingSupport.projection?.parts?.length&&
+    readingOverviewPair(graphValue,readingSupport.projection,readingSupport.value).length?66:0;
+  const padding=innerWidth<=650?24:48,zoom=Math.min(1.4,(cy.width()-padding*2)/Math.max(1,x2-x1),Math.max(1,cy.height()-padding*2-inset)/Math.max(1,y2-y1));
   // A tall reading map can need a smaller overview than the generic graph limit.
   // Set the bound before computing pan so Cytoscape does not clamp only the zoom.
   cy.minZoom(Math.min(cy.minZoom(),zoom));
-  cy.viewport({zoom,pan:{x:cy.width()/2-(x1+x2)*zoom/2,y:cy.height()/2-(y1+y2)*zoom/2}});
+  cy.viewport({zoom,pan:{x:cy.width()/2-(x1+x2)*zoom/2,y:(cy.height()+inset)/2-(y1+y2)*zoom/2}});
   if(!eventUI.focusClaim&&claims.length===graphValue.claims.length)cy.scratch('readingOverviewZoom',cy.zoom());
 }
 fitConceptMap=function(){
@@ -345,8 +372,11 @@ function renderReadinessUnit(unit){
           (part.preparationId===r.id||part.relatedPreparationIds?.includes(r.id)));
         if(geometry&&r.target_span){
           const onMap=el('button','설명 위치 보기','secondary reading-evidence-position');onMap.type='button';
-          onMap.onclick=()=>openReadingSupportLocation({...geometry,source:r.source,targetSpan:r.target_span,graphSpans:r.graph_spans,preparationId:r.id},geometry.claim);
+          onMap.onclick=()=>openReadingSupportLocation({...geometry,preparationId:r.id},geometry.claim);
           item.append(onMap);
+        }
+        if(Array.isArray(r.graph_spans)&&!r.graph_spans.length){
+          item.append(el('small','복습 근거 · 지도 위치 미확인','readiness-scope-label'));
         }
         const sources=r.sources?.length?r.sources:[r.source];item.append(compactSourceEvidence(sources[0],0,sources.length>1));
         if(sources.length>1){const additional=el('details',undefined,'readiness-more-sources');additional.append(el('summary','함께 읽을 교재 근거 '+(sources.length-1)+'곳'));for(const [i,source] of sources.slice(1).entries())additional.append(compactSourceEvidence(source,i+1,true));item.append(additional);}

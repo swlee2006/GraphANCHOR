@@ -50,6 +50,20 @@ class IndependentBooksTests(unittest.TestCase):
             self.assertEqual([r['source']['pdf_page'] for r in result['requirements']],[3,103])
             self.assertEqual([r['source']['textbook']['page'] for r in result['requirements']],[3,3])
             self.assertEqual(originals[1]['requirements'][0]['source']['pdf_page'],3)
+    def test_prior_foundation_survives_new_search_without_double_page_offset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run=Path(tmp);(run/'inputs').mkdir()
+            pdf(run/'inputs/textbook.pdf','Combined immutable document with exact source identity.')
+            book=dict(id='a'*64,title='One',offset=100,color='#123456')
+            old=dict(id='old',question_id='old',target='t',question='Old question',status='partial',intent='how',knowledge_type='mechanism',
+                     priority='foundation',source=dict(source='base',pdf_page=3,quote='Exact source quote'))
+            new=dict(old,id='new',question_id='new',question='New question',priority='initial')
+            aggregate(run,[book],[dict(id='t')],[dict(requirements=[old],counts={})],'p',[])
+            result=aggregate(run,[book],[dict(id='t')],[dict(requirements=[new],counts={})],'p',[])
+            self.assertEqual({r['id'] for r in result['requirements']},{'old','new'})
+            self.assertEqual([r['source']['pdf_page'] for r in result['requirements']],[103,103])
+            self.assertEqual(result['retained_prior_foundations'],1)
+
     def test_failed_book_cannot_erase_completed_book(self):
         with tempfile.TemporaryDirectory() as tmp:
             run=Path(tmp);(run/'inputs').mkdir();pdf(run/'inputs/textbook.pdf','Combined immutable source document for an explicit partial analysis condition.')

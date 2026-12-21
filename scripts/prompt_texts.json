@@ -467,6 +467,78 @@
           }
         ]
       }
+    },
+    "foundation_search": {
+      "task": "Find textbook concepts, physical mechanisms and measurement principles that let an undergraduate interpret the actual target sentence. The paper's main questions already cover its specific method or result.",
+      "must": [
+        "Return 2–6 textbook search phrases per target, usually 2–4 English words, each centered on one concept or process.",
+        "Include at least one underlying domain concept for an empirical measurement or an unfamiliar relation, rather than repeating its full experimental phrase.",
+        "For a sentence with several participants or stages, split the background needed for each participant and the relation separately.",
+        "Use standard textbook terminology and alternative wording. A phrase is a search hypothesis only; the textbook must later supply evidence."
+      ],
+      "must_not": [
+        "Do not include the study's named species, specific intervention values, result direction, performance claims, or research-only algorithm as the only search topics.",
+        "Do not turn a general background concept into evidence for the observed result.",
+        "Do not force a background query for a result without an identifiable prior concept."
+      ],
+      "output": "{\"queries\":[{\"target\":\"supplied ID\",\"concepts\":[\"textbook topic\"]}]}",
+      "examples": [
+        {
+          "input": {
+            "target": "1",
+            "sentence": "The treatment group produced a higher percentage of fruit than the control."
+          },
+          "output": {
+            "queries": [
+              {
+                "target": "1",
+                "concepts": [
+                  "fruit development",
+                  "pollination and fertilization",
+                  "reproductive success"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "input": {
+            "target": "2",
+            "sentence": "We compared observed community diversity with randomized samples."
+          },
+          "output": {
+            "queries": [
+              {
+                "target": "2",
+                "concepts": [
+                  "species diversity",
+                  "species richness",
+                  "ecological sampling",
+                  "random sampling"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "input": {
+            "target": "3",
+            "sentence": "The marker reached the cell nucleus after 72 hours."
+          },
+          "output": {
+            "queries": [
+              {
+                "target": "3",
+                "concepts": [
+                  "nuclear transport",
+                  "nuclear envelope",
+                  "cell nucleus"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     }
   }
 }

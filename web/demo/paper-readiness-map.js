@@ -76,6 +76,9 @@ window.GraphAnchorReadingOverlay=(()=>{
       // A reviewed foundation is local to its claim, not proof of the novel relation.
       for(const r of unit.preparation||[]){
         if(!['confirmed','partial'].includes(r.status)||!r.source?.quote||!unit.quote.includes(r.anchor)||r.target!==unit.id||(r.target_span&&!unit.quote.includes(r.target_span)))continue;
+        // A useful textbook passage can remain in the inspector even when
+        // no exact paper location passed the final alignment review.
+        if(Array.isArray(r.graph_spans)&&!r.graph_spans.length)continue;
         const normalize=text=>(text||'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
         const localEvents=claim.member_event_ids.map(id=>events.get(id)).filter(Boolean);
         const localConcepts=new Set(localEvents.flatMap(e=>e.arguments.flatMap(a=>a.concept_ids||[])));
@@ -119,6 +122,13 @@ window.GraphAnchorReadingOverlay=(()=>{
         const graphSpans=Array.isArray(r.graph_spans)
           ?adjacentLocators(unit.quote,r.graph_spans.filter(text=>typeof text==='string'&&text.trim()&&unit.quote.includes(text)))
           :null;
+        const anchorForSpans=spans=>{
+          const locations=localEvents.filter(event=>{
+            const text=[event.predicate?.text,...event.arguments.map(a=>a.text),...(event.qualifiers||[]).map(q=>q.text)].map(locatorWords);
+            return spans.some(span=>text.some(value=>includesLocator(value,locatorWords(span))));
+          });
+          return locations.length===1?locations[0].event_id:null;
+        };
         const mapped=graphSpans===null?null:locateAspects(localNodes,graphSpans);
         const anchoredNodes=new Set(mapped?.filter(a=>!a.facet).map(a=>a.id));
         const relationMapped=mapped===null||(graphSpans.some(text=>locatorWords(text)===locatorWords(relationEvent?.predicate?.text))&&
@@ -145,6 +155,14 @@ window.GraphAnchorReadingOverlay=(()=>{
           scopeKind:relationEdges.length?'relation':conditionEvent?'condition':concepts.length?'concept':'foundation',
           partialScope:r.status==='partial'||(r.scope==='general_principle'&&r.relation!=='defines'),intent:r.intent,function:r.relation,
           preparationId:r.id,targetSpan:r.target_span,graphSpans,relatedPreparationIds:[r.id],source:r.source,explanation:r.explanation,limitation:r.limitation};
+        if(graphSpans?.length&&!concepts.length)part.anchorEvent=anchorForSpans(graphSpans);
+        function evidenceAt(span){
+          const links=(r.graph_evidence||[]).filter(link=>includesLocator(locatorWords(span),locatorWords(link.span)));
+          const sources=r.sources?.length?r.sources:[r.source];
+          const hit=links.find(link=>sources[link.source]);
+          return {source:hit?sources[hit.source]:r.source,
+                  graphSpans:[span],aspectLabels:links.length?links.map(link=>link.span):[span]};
+        }
         if(mapped?.length&&!relationEdges.length){
           const locations=new Map();
           for(const aspect of mapped){
@@ -153,9 +171,37 @@ window.GraphAnchorReadingOverlay=(()=>{
               (aspect.sharedSuffix&&!other.sharedSuffix)||
               (locatorWords(other.facet)!==locatorWords(aspect.facet)&&includesLocator(locatorWords(other.facet),locatorWords(aspect.facet)))))continue;
             const key=aspect.id+'|'+(aspect.facet||'');
-            if(!locations.has(key))locations.set(key,{...part,conceptIds:[aspect.id],scopeKind:'concept',
-              anchored:true,facet:aspect.facet,aspectLabels:[]});
-            locations.get(key).aspectLabels.push(aspect.span);
+            const evidence=evidenceAt(aspect.span);
+            if(!locations.has(key))locations.set(key,{...part,...evidence,conceptIds:[aspect.id],scopeKind:'concept',
+              anchored:true,facet:aspect.facet});
+            else{
+              const location=locations.get(key);
+              location.aspectLabels=[...new Set([...location.aspectLabels,...evidence.aspectLabels])];
+              location.graphSpans=[...new Set([...location.graphSpans,...evidence.graphSpans])];
+            }
+          }
+          // A source-reviewed phrase can clarify a predicate and one of its
+          // participants without supporting the whole research assertion.
+          // Keep this explicitly weaker than a fully explained relation.
+          for(const location of locations.values()){
+            if(location.facet)continue;
+            const id=location.conceptIds[0],node=localNodes.find(n=>n.id===id);
+            if(!node)continue;
+            const matches=[];
+            for(const event of localEvents){
+              const predicate=locatorWords(event.predicate?.text);
+              if(event.predicate?.implicit||!predicate||/^(?:is|are|was|were|be|has|have|had)$/.test(predicate))continue;
+              const edges=graph.edges.filter(e=>e.kind==='argument'&&e.event_id===event.event_id&&(e.source===id||e.target===id));
+              if(!edges.length)continue;
+              const link=(r.graph_evidence||[]).find(link=>link.quote&&includesLocator(locatorWords(link.span),predicate)&&includesLocator(locatorWords(link.span),locatorWords(node.label)));
+              if(!link)continue;
+              matches.push({event,edges,link});
+            }
+            if(matches.length===1){
+              const {event,edges,link}=matches[0];
+              Object.assign(location,evidenceAt(link.span),{scopeKind:'relation-facet',event:event.event_id,partialScope:true,
+                edgeIds:edges.map(e=>e.id)});
+            }
           }
           parts.push(...locations.values());
         }else if(relationEdges.length||!graphSpans?.length)parts.push(part);
@@ -169,7 +215,7 @@ window.GraphAnchorReadingOverlay=(()=>{
           });
           const phrases=unmatched.filter(text=>!unmatched.some(other=>other!==text&&
             locatorWords(other)!==locatorWords(text)&&includesLocator(locatorWords(text),locatorWords(other))));
-          for(const span of phrases)parts.push({...part,text:span,conceptIds:[],anchored:false,
+          for(const span of phrases)parts.push({...part,...evidenceAt(span),text:span,conceptIds:[],anchored:false,anchorEvent:anchorForSpans([span]),
             targetSpan:span,scopeKind:'claim-detail'});
           if(!mapped.length&&!phrases.length)parts.push(part);
         }
@@ -205,9 +251,9 @@ window.GraphAnchorReadingOverlay=(()=>{
     const displayParts=[],unmapped=new Map();
     for(const part of parts){
       if(part.role==='background_requirement'&&!part.conceptIds.length){
-        const key=[part.claim,part.targetSpan,part.intent,part.function,[...part.types].sort().join(',')].join('|');
+        const key=[part.claim,part.targetSpan].join('|');
         const previous=unmapped.get(key);
-        if(previous){previous.relatedPreparationIds.push(...part.relatedPreparationIds);previous.contributions.push(...part.contributions);previous.partialScope=previous.partialScope||part.partialScope;continue;}
+        if(previous){previous.relatedPreparationIds.push(...part.relatedPreparationIds);previous.contributions.push(...part.contributions);previous.types=[...new Set([...previous.types,...part.types])];previous.partialScope=previous.partialScope||part.partialScope;if(previous.anchorEvent!==part.anchorEvent)previous.anchorEvent=null;continue;}
         unmapped.set(key,part);
       }
       displayParts.push(part);
@@ -228,7 +274,7 @@ window.GraphAnchorReadingOverlay=(()=>{
       const members=cy.nodes().filter(n=>claim?.member_event_ids.includes(n.id()));
       const own=members.union(members.connectedEdges('[kind="argument"]').connectedNodes()).union(slot).boundingBox({includeLabels:true});
       const candidates=[original];
-      for(let ring=1;ring<=24;ring++)for(let x=-ring;x<=ring;x++)for(let y=-ring;y<=ring;y++)if(Math.max(Math.abs(x),Math.abs(y))===ring)candidates.push({x:original.x+x*215,y:original.y+y*100});
+      for(let ring=1;ring<=2;ring++)for(let x=-ring;x<=ring;x++)for(let y=-ring;y<=ring;y++)if(Math.max(Math.abs(x),Math.abs(y))===ring)candidates.push({x:original.x+x*215,y:original.y+y*100});
       const ownGroup=groups.find(g=>g.claim===claim?.event_id);
       const corners=b=>[{x:b.x1-40,y:b.y1-40},{x:b.x2+40,y:b.y1-40},{x:b.x2+40,y:b.y2+40},{x:b.x1-40,y:b.y2+40}];
       const ownPoints=ownGroup?.nodes.filter(n=>n.id()!==slot.id()).map(n=>corners(n.boundingBox({includeLabels:true}))).flat()||[];
@@ -293,16 +339,17 @@ window.GraphAnchorReadingOverlay=(()=>{
       return best;
     }
     let separationPasses=0;
-    for(;separationPasses<600;separationPasses++){
+    // Shared concepts couple neighboring sentence hulls. A bounded local
+    // relaxation avoids stretching the entire paper while trying to remove
+    // every overlap in a connected component.
+    for(;separationPasses<24;separationPasses++){
       const polygons=groups.map(g=>region(g.nodes.map(n=>{const b=n.boundingBox({includeLabels:true});return [{x:b.x1,y:b.y1},{x:b.x2,y:b.y1},{x:b.x2,y:b.y2},{x:b.x1,y:b.y2}];}).flat(),42));
       const moves=new Map();let collisions=0;
       for(let i=0;i<groups.length;i++)for(let j=0;j<i;j++){
         if(membership[i]!==membership[j]||groups[i].nodes.intersection(groups[j].nodes).length)continue;
         const overlap=translation(polygons[i],polygons[j]);if(!overlap)continue;collisions++;
-        const ax=polygons[i].map(p=>p.x),bx=polygons[j].map(p=>p.x),sign=(Math.min(...ax)+Math.max(...ax))>=(Math.min(...bx)+Math.max(...bx))?1:-1;
-        const depth=sign>0?Math.max(...bx)-Math.min(...ax)+28:Math.max(...ax)-Math.min(...bx)+28;
-        const delta={x:sign*depth,y:0,depth};
-        const scale=Math.min(1,30/Math.max(delta.depth,1));
+        const delta=overlap;
+        const scale=Math.min(1,18/Math.max(delta.depth,1));
         for(const [group,sign] of [[groups[i],1],[groups[j],-1]])group.nodes.forEach(n=>{const m=moves.get(n.id())||{x:0,y:0,count:0};m.x+=sign*delta.x*.52*scale;m.y+=sign*delta.y*.52*scale;m.count++;moves.set(n.id(),m);});
       }
       if(!collisions)break;
@@ -356,7 +403,8 @@ window.GraphAnchorReadingOverlay=(()=>{
       for(const claim of claims){
         const events=cy.nodes().filter(n=>claim.member_event_ids.includes(n.id()));
         if(!events.length)continue;
-        const stage=paperReadingStage(claim),center=events.reduce((sum,n)=>sum+n.position('y'),0)/events.length;
+        const stage=paperReadingStage(claim),representative=cy.getElementById(claim.event_id);
+        const center=representative.length?representative.position('y'):events.reduce((sum,n)=>sum+n.position('y'),0)/events.length;
         const band=stages.get(stage)||[];
         band.push({claim,center});stages.set(stage,band);
       }

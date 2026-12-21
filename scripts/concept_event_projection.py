@@ -1,6 +1,7 @@
 """Concept-first view of evidence-grounded events; no new prerequisite inference."""
 from collections import defaultdict
 import math
+import re
 
 from kg_bundle import uid, digest
 from proposition_paths import project_paths, clause, compact, GENERIC
@@ -11,6 +12,36 @@ def predicate_label(event):
     parts.extend((a["start"], a["text"]) for a in event["arguments"]
                  if a["role"] in {"ARGM-MOD", "ARGM-NEG"})
     return " ".join(text for _, text in sorted(parts)) or "defined as"
+
+
+def reading_context(event):
+    """Retain source conditions and quantitative role wording alongside a frame."""
+    quote = event.get("quote", "")
+    contexts = []
+    for item in [*event.get("qualifiers", []), *event.get("conditions", [])]:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("text", "")
+        if item.get("role") in {"ARGM-NEG", "ARGM-MOD"}:
+            continue
+        if text and text in quote and len(text.split()) <= 12:
+            contexts.append(text)
+    for arg in event.get("arguments", []):
+        if arg["role"].startswith("ARGM"):
+            continue
+        text = arg["text"]
+        numeric = re.search(r'\b\d+(?:[.,]\d+)?\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+out of\b', text, re.I)
+        if numeric and text in quote and len(text.split()) <= 12:
+            contexts.append(text)
+    return list(dict.fromkeys(contexts))
+
+
+def quantified_label(text, label):
+    # Only an adjacent count from the original argument may extend a concept
+    # label. Keep the canonical identifier unchanged across sentence usages.
+    count = r'(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)'
+    match = re.search(r'(?<!\w)'+count+r'\s+'+re.escape(label)+r'(?!\w)',text,re.I)
+    return match.group() if match else label
 
 
 def core_ids(event):
@@ -109,6 +140,7 @@ def project_groups(result, selected, claims, path_records):
     for e in selected.values():
         eid = e["event_id"]
         nodes[eid] = dict(id=eid, kind="event", event_id=eid, label=predicate_label(e), source=e["source"],
+                          reading_context=reading_context(e),
                           event_ids=[eid], group_id=eid, has_conditions=bool(e.get("conditions")))
         for index, a in enumerate(e["arguments"]):
             if a["role"].startswith("ARGM"):
@@ -163,6 +195,14 @@ def project_groups(result, selected, claims, path_records):
                      paths=paths)
     for cid, eids in memberships.items():
         n = nodes[cid]
+        if n["kind"]=="concept":
+            labels={quantified_label(a["text"],n["label"]) for eid in eids for a in all_events[eid]["arguments"] if cid in a["concept_ids"]}
+            if len(labels)==1:
+                label=next(iter(labels))
+                if label!=n["label"]:
+                    n["reading_label"]=label
+                    for eid in eids:
+                        nodes[eid]["reading_context"]=[context for context in nodes[eid]["reading_context"] if label not in context]
         n["event_ids"] = sorted(eids)
         n["role_event_ids"] = sorted(role_memberships[cid])
         n["paper_event_ids"] = [p["event_id"] for p in claims if set(p["paper_event_ids"]) & eids or set(p["background_event_ids"]) & eids]

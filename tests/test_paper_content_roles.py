@@ -50,6 +50,17 @@ class ContentRoleTests(unittest.TestCase):
         self.assertEqual({r['proposition_id'] for r in ordered[:n]},set(report['selected']))
         self.assertNotIn('contribution',{r['content_role']['primary'] for r in ordered[:n]})
 
+    def test_redundant_role_list_and_over_budget_are_recovered(self):
+        rows=self.rows(); value=self.annotations()
+        value['sentences'][0]['roles']=['method']
+        labels=validate(value,rows)
+        self.assertEqual(labels['0']['roles'],['background','method'])
+        for i in range(6,12):
+            labels[str(i)]=dict(labels['0'])
+        result=validate_selection({'selected':[str(i) for i in range(12)]},labels)
+        self.assertEqual(len(result),8)
+        self.assertEqual({labels[i]['primary'] for i in result},set(ROLES))
+
     def test_report_invalidated_by_source_edit_and_not_model_call_on_read(self):
         with tempfile.TemporaryDirectory() as tmp:
             run=Path(tmp);(run/'inputs').mkdir();paper=run/'inputs/paper.pdf';paper.write_bytes(b'synthetic')
