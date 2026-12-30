@@ -7,10 +7,23 @@ from kg_bundle import uid, digest
 from proposition_paths import project_paths, clause, compact, GENERIC
 
 
+def contrast_prefix(short, full):
+    """A nested first clause with its own ID is still part of the selected sentence."""
+    q=short.get('quote','')
+    full_text=full.get('quote','')
+    return (bool(q and short.get('parent_proposition_id'))
+            and short.get('parent_proposition_id')==full.get('parent_proposition_id')
+            and short.get('parent_start_char') is not None
+            and short.get('parent_start_char')==full.get('parent_start_char')
+            and short.get('pdf_page')==full.get('pdf_page')
+            and full_text.startswith(q)
+            and bool(re.match(r'\s*[,;]?\s*(?:but|yet|whereas|while|however)\b',full_text[len(q):],re.I)))
+
+
 def predicate_label(event):
     parts = [(event["predicate"]["start"], event["predicate"]["text"])]
     parts.extend((a["start"], a["text"]) for a in event["arguments"]
-                 if a["role"] in {"ARGM-MOD", "ARGM-NEG"})
+                 if a["role"] in {"ARGM-MOD", "ARGM-NEG"} and not (event["predicate"]["start"] <= a["start"] < event["predicate"]["start"]+len(event["predicate"]["text"])))
     return " ".join(text for _, text in sorted(parts)) or "defined as"
 
 
@@ -67,11 +80,12 @@ def project_concepts(result, target=None, limit=6, ranking=None):
     primary.sort(key=lambda p:ORDER.index((ranked.get(p['proposition_id'],{}).get('content_role') or {}).get('primary','other')))
     anchor_ids=set(result["manifest"].get("anchor",{}).get("proposition_ids",[]))
     claims, selected, path_records = [], {}, []
+    selected_ids={p["proposition_id"] for p in primary}
     for index, p in enumerate(primary):
         # A sentence is a claim context; all its eligible predicate frames
         # remain distinct events, including nested actions and conditions.
         members = [e for e in all_events.values() if e["source"] == "paper"
-                   and e["proposition_id"] == p["proposition_id"] and e["display_eligible"]
+                   and (e["proposition_id"] == p["proposition_id"] or (e["proposition_id"] not in selected_ids and contrast_prefix(e,p))) and e["display_eligible"]
                    and not e["reporting_event"]]
         for e in members:
             selected[e["event_id"]] = e

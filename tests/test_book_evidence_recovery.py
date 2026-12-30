@@ -125,7 +125,8 @@ class EvidenceRecoveryTests(unittest.TestCase):
             "book_background.review_book",return_value={"requirements":[base_row,supplement,unsupported],
                                                         "incomplete_questions":0,"costs":[]}
         ):
-            merged=add_book_foundations(None,None,{},[],{"requirements":[base_row]}, {})
+            with TemporaryDirectory() as folder:
+                merged=add_book_foundations(folder,None,{"id":"book"},[],{"requirements":[base_row]}, {})
         self.assertEqual([r["id"] for r in merged["requirements"]],["first","second"])
         self.assertEqual(merged["requirements"][1]["priority"],"foundation")
 

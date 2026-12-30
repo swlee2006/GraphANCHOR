@@ -54,6 +54,59 @@ def base_key(report):
                         report['targets'], report['requirements']])
 
 
+def exercise(text):
+    import re
+    return bool(re.match(r"^\s*(?:\d+[.)]\s*)?(?:(?:figure questions|what if|visual skills|make connections|interpret the data|scientific inquiry)\b|(?:describe|explain|define|compare|list|discuss|identify)\b|(?:how|why|what|which)\b[^?]{0,250}\?)",text,re.I))
+
+
+def page_evidence(database, rows, requirement, limit):
+    """Revisit candidate pages. Keep distinct source blocks, with the same review budget."""
+    import re
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+    from textbook_requirement_retrieval import connect, publisher_rows
+    def tokens(s):
+        return [re.sub(r'(?:ation|ing|s)$','',w) for w in re.findall('[a-z]{3,}',s.lower()) if w not in ENGLISH_STOP_WORDS]
+    topics=[requirement['label'],*requirement['terms'],requirement.get('anchor','')]
+    words=set(tokens(' '.join(topics)))
+    pairs={pair for t in topics for pair in zip(tokens(t),tokens(t)[1:])}
+    def score(text):
+        ts=tokens(text)
+        matches=set(ts)&words
+        if not matches:return 0
+        phrase=len(set(zip(ts,ts[1:]))&pairs)
+        definition=any(re.search(r'\b'+re.escape(t.lower())+r'(?:, the | is | refers to | means |: )',text.lower()) for t in topics if t)
+        causal=bool(re.search(r'\b(because|causes?|suggesting that|initiated by|leads? to|as a result|due to|for example|therefore|higher|lower)\b',text,re.I))
+        return len(matches)+3*phrase+6*definition+2*causal
+    pages=list(dict.fromkeys(r['page'] for r in rows if r.get('kind')=='body' and r.get('page')))
+    if not pages or not words:return rows[:limit]
+    used={i for r in rows for i in r.get('extra',{}).get('source_unit_ids',[r['id']])}
+    additions=[]
+    with connect(database) as con:
+        sql="SELECT * FROM docs WHERE kind='body' AND page IN ("+','.join('?' for _ in pages)+") ORDER BY rowid"
+        blocks=publisher_rows(con,[dict(b,extra=json.loads(b['extra'])) for b in con.execute(sql,pages)])
+    for b in blocks:
+        t=b['text'].strip()
+        if re.search(r'(?:^| > )(?:Preface|About OpenStax|References|Bibliography|Answer Key|Review Questions|Critical Thinking Questions|Visual Connection Questions|Key Terms)(?:$| > )',b['heading'],re.I):continue
+        if b['id'] in used or len(t)<65 or exercise(t) or re.match(r'^[.a-z]?\s*Figure\s+\d',t):continue
+        points=score(t)
+        if points>=4:
+            additions.append((points,dict(b,paragraph_assembly='single_pdf_block',
+                extra=dict(b['extra'],source_unit_ids=[b['id']]))))
+    kept=[r for r in rows if r['kind']!='body' or not exercise(r['text'])]
+    for points,b in sorted(additions,key=lambda x:-x[0]):
+        same=[i for i,r in enumerate(kept) if r['page']==b['page']]
+        options=[i for i,r in enumerate(kept) if r['kind']=='body' and not r.get('extra',{}).get('source')=='publisher_table_cell' and (len(same)<2 or i in same)]
+        if len(kept)<limit and len(same)<2:
+            kept.append(b)
+            if len(kept)==limit:break
+        elif options:
+            i=min(options,key=lambda i:(i<limit-2,score(kept[i]['text']),-i))
+            if points>score(kept[i]['text']) and (i>=limit-2 or len(same)>=2):
+                kept[i]=b
+                break
+    return kept[:limit]
+
+
 def candidate_passages(database, requirement, target, limit=8, *, exclude_page=None):
     """Reserve slots for distinct search channels instead of one term's top fragments."""
     from prepared_background import rank_sources
@@ -122,8 +175,8 @@ def candidate_passages(database, requirement, target, limit=8, *, exclude_page=N
                 continue
             seen.add(row['id']); pages[row['page']] += 1; out.append(row)
             if len(out) >= limit:
-                return out
-    return out
+                return page_evidence(database,out,requirement,limit)
+    return page_evidence(database,out,requirement,limit)
 
 
 def validate_answers(value, jobs, book_hash):

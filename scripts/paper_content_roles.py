@@ -28,6 +28,7 @@ def read_roles(paper_path,propositions,events=None):
     if paper_path is None:return {}
     from kg_bundle import digest
     path=Path(paper_path).parent.parent/'analysis/paper_content_roles/report.json'
+    if not path.is_file():path=path.with_name('partial.json')
     if not path.is_file():return {}
     value=json.loads(path.read_text())
     if value.get('prompt_key')!=PROMPT_KEY or value.get('paper_sha256')!=digest(paper_path) or value.get('source_key')!=fingerprint(candidate_rows(propositions,events)):return {}
@@ -35,10 +36,12 @@ def read_roles(paper_path,propositions,events=None):
 
 
 def validate(value,rows):
+    if not isinstance(value,dict) or not isinstance(value.get('sentences'),list) or not all(isinstance(r,dict) for r in value['sentences']):raise ValueError('Invalid sentence list')
     expected={r['id']:r for r in rows};out={}
     for r in value.get('sentences',[]):
         id=r.get('id');roles=r.get('roles',[])
-        if roles==[] and r.get('primary')=='other' and r.get('importance')==0:roles=['other'] # explicit peripheral primary, redundant list only
+        if roles==[] and r.get('primary') in ROLES:
+            roles=[r['primary']]
         primary=r.get('primary')
         # The primary is already explicitly supplied by the model. Restore it
         # to a redundant, otherwise valid list instead of discarding the batch.
@@ -52,6 +55,27 @@ def validate(value,rows):
     return out
 
 
+def recover_batch(first, retry, rows):
+    """Keep individually valid IDs across retries, never guess a missing label."""
+    expected = {r['id']: r for r in rows}
+    merged = {}
+    for response in (first, retry):
+        entries = response.get('sentences') if isinstance(response, dict) else None
+        if not isinstance(entries, list):
+            continue
+        counts = Counter(x['id'] for x in entries if isinstance(x,dict) and isinstance(x.get('id'),str))
+        for entry in entries:
+            key = entry.get('id') if isinstance(entry,dict) else None
+            if not isinstance(key,str) or key not in expected or counts[key]!=1:
+                continue
+            try:
+                valid = validate({'sentences':[entry]},[expected[key]])
+            except (TypeError,ValueError,KeyError):
+                continue
+            merged.update(valid)
+    return validate({'sentences':list(merged.values())},rows)
+
+
 def execute(run):
     from run_focused_claim_relations import load
     from reading_foundations import safe_call
@@ -59,6 +83,7 @@ def execute(run):
     run=Path(run);events,props,ranking=load(run);paper=run/'inputs/paper.pdf';rows=candidate_rows(props,events)
     if not rows:return dict(requests=0,status='no_eligible_sentences',counts={})
     saved=read_roles(paper,props,events) if __import__('execution_protocol').cache_allowed(run) else {}
+    if saved.get('partial'):saved={}
     if saved and saved.get('selection_key')==SELECTION_KEY:return dict(requests=0,cached=True,counts=saved['counts'])
     folder=run/'analysis/paper_content_roles';costs=[];classified={}
     if not saved and len(rows) <= 24 and sum(len(row["quote"]) for row in rows) <= 22000:
@@ -87,8 +112,14 @@ def execute(run):
             value,cost=safe_call(folder,'roles_'+str(start),prompt,payload,12288,thinking_mode='disabled');costs.append(cost)
             try:valid=validate(value,batch)
             except (ValueError,TypeError,KeyError):
-                value,cost=safe_call(folder,'roles_'+str(start)+'_schema_repair',prompt+prompt_text("paper_content_roles", "classification_repair"),payload,12288,thinking_mode='disabled');costs.append(cost);valid=validate(value,batch)
+                first=value
+                value,cost=safe_call(folder,'roles_'+str(start)+'_schema_repair',prompt+prompt_text("paper_content_roles", "classification_repair"),payload,12288,thinking_mode='disabled');costs.append(cost);valid=recover_batch(first,value,batch)
             classified.update(valid)
+            # A later failed batch must not erase verified roles from earlier ones.
+            # Never attach a selection key or cache this as a completed review.
+            atomic_json(folder/'partial.json',dict(partial=True,prompt_key=PROMPT_KEY,
+                paper_sha256=digest(paper),source_key=fingerprint(rows),sentences=classified,
+                counts=dict(Counter(r['primary'] for r in classified.values()))))
         if saved:classified=saved['sentences']
         payload=dict(abstract=ranking.get('abstract',{}).get('text',''),sentences=[dict(id=r['id'],text=r['quote'],primary=classified[r['id']]['primary'],importance=classified[r['id']]['importance']) for r in rows])
         value,cost=safe_call(folder,'reading_map_selection',SELECT,payload,2048,thinking_mode='disabled');costs.append(cost)
@@ -101,6 +132,7 @@ def execute(run):
     path=folder/'report.json'
     if path.exists():atomic_json(folder/'prior_reports'/ (fingerprint(json.loads(path.read_text()))+'.json'),json.loads(path.read_text()))
     atomic_json(path,report)
+    (folder/'partial.json').unlink(missing_ok=True)
     return dict(requests=sum(c['requests'] for c in costs),cached=False,counts=report['counts'])
 
 

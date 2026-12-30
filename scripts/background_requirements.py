@@ -50,6 +50,17 @@ def units_from_D(result):
     for event in result["events"]:
         if not event.get("reporting_event") and not event.get("diagnostics"):
             grouped[event["proposition_id"]].append(event)
+    from concept_event_projection import contrast_prefix
+    starts=defaultdict(list)
+    for es in grouped.values():
+        for event in es:
+            if event.get('source')=='paper' and event.get('display_eligible'):
+                starts[event.get('parent_proposition_id'),event.get('parent_start_char')].append(event)
+    for es in grouped.values():
+        full=es[0]
+        if full.get('source')=='paper' and full.get('parent_proposition_id'):
+            es.extend(e for e in starts[full['parent_proposition_id'],full.get('parent_start_char')]
+                      if contrast_prefix(e,full))
     return {pid:dict(id=pid,source=es[0]["source"],quote=es[0]["quote"],pdf_page=es[0].get("pdf_page"),
         parent_id=es[0].get("parent_proposition_id",pid),section_role=es[0].get("section_role","unknown"),
         heading_path=es[0].get("heading_path",[]),event_ids=[e["event_id"] for e in es],
